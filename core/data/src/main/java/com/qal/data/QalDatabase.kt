@@ -16,12 +16,16 @@ import androidx.room.RoomDatabase
         CaptionEntity::class,
         WordEntity::class,
         EditorStateEntity::class,
+        BrandPresetEntity::class,
+        ExportJobEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class QalDatabase : RoomDatabase() {
     abstract fun projectDao(): ProjectDao
     abstract fun captionDao(): CaptionDao
     abstract fun editorStateDao(): EditorStateDao
+    abstract fun brandPresetDao(): BrandPresetDao
+    abstract fun exportJobDao(): ExportJobDao
 }

@@ -63,6 +63,8 @@ sealed interface EditorEvent {
     data object ToggleLeftHanded : EditorEvent
     data class SetScrubbing(val scrubbing: Boolean) : EditorEvent
     data object RetryWaveform : EditorEvent
+    data class SelectStyle(val style: com.qal.render.CaptionStyle) : EditorEvent
+    data class SaveBrandPreset(val name: String, val style: com.qal.render.CaptionStyle) : EditorEvent
 }
 
 /**
@@ -164,7 +166,22 @@ class EditorViewModel @Inject constructor(
         player.setLoopCaption(_state.value.loopCaption)
         player.seekTo(_state.value.playbackPositionMs)
 
+        _state.update { it.copy(brandPresets = repository.brandPresets()) }
         loadWaveform()
+    }
+
+    private fun saveBrandPreset(name: String, style: com.qal.render.CaptionStyle) {
+        viewModelScope.launch {
+            repository.saveBrandPreset(
+                com.qal.model.BrandPresetRecord(
+                    id = java.util.UUID.randomUUID().toString(),
+                    name = name.ifBlank { "My style" },
+                    style = com.qal.render.encode(style),
+                    updatedAtEpochMs = System.currentTimeMillis(),
+                ),
+            )
+            _state.update { it.copy(brandPresets = repository.brandPresets()) }
+        }
     }
 
     private fun loadWaveform() {
@@ -266,6 +283,8 @@ class EditorViewModel @Inject constructor(
                 if (!event.scrubbing) player.seekTo(_state.value.playbackPositionMs)
             }
             EditorEvent.RetryWaveform -> loadWaveform()
+            is EditorEvent.SelectStyle -> _state.update { it.copy(style = event.style) }
+            is EditorEvent.SaveBrandPreset -> saveBrandPreset(event.name, event.style)
         }
     }
 
