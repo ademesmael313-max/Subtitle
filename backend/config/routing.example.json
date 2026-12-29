@@ -1,0 +1,38 @@
+{
+  "_comment": [
+    "Provider routing. This file is DATA, not code: changing which provider serves a",
+    "language is a config edit, not a deploy. The phase-1 benchmark has not produced",
+    "real measurements yet, so the entries below are the provisional documentation-based",
+    "picks, marked as such. Replace them when benchmark/results/summary.csv exists.",
+    "",
+    "STT provisional picks (NOT benchmarked):",
+    "  am, om, ti -> addis   (challenger: google)",
+    "  so, en     -> elevenlabs (challenger: google)",
+    "",
+    "Translation has NO single provider that covers all five launch languages:",
+    "  Google Cloud Translation: am (experimental), om, ti, so (experimental), en;",
+    "                           no glossary for om/ti",
+    "  Azure Translator:         am, so, ti, en; no om",
+    "  DeepL:                    om only among the five",
+    "  Amazon Translate:         am, so; no om/ti",
+    "So translation is routed per language exactly like STT, and the glossary is",
+    "applied server-side by qalapi.translation.Glossary rather than delegated to a",
+    "vendor. See docs/PHASE5_BACKEND.md."
+  ],
+  "stt": {
+    "am": [{"provider": "addis", "model": "scribe", "fallback": ["google"]}],
+    "om": [{"provider": "addis", "model": "scribe", "fallback": ["google"]}],
+    "ti": [{"provider": "addis", "model": "scribe", "fallback": ["google"]}],
+    "so": [{"provider": "elevenlabs", "model": "scribe_v2", "fallback": ["google"]}],
+    "en": [{"provider": "elevenlabs", "model": "scribe_v2", "fallback": ["google"]}]
+  },
+  "translation": {
+    "am": [{"provider": "google_translate", "fallback": ["azure_translator"]}],
+    "om": [{"provider": "google_translate", "fallback": ["deepl"]}],
+    "ti": [{"provider": "google_translate", "fallback": ["azure_translator"]}],
+    "so": [{"provider": "azure_translator", "fallback": ["google_translate"]}],
+    "en": [{"provider": "google_translate", "fallback": ["azure_translator"]}]
+  },
+  "default_stt": ["google"],
+  "default_translation": ["google_translate"]
+}

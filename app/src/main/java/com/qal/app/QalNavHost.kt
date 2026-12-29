@@ -55,6 +55,8 @@ data class RouteEditor(val projectId: String)
 @Serializable
 data class RouteExport(val projectId: String)
 
+data class RouteTranscribe(val projectId: String, val sourceUri: String)
+
 // --- App shell --------------------------------------------------------------
 
 @Composable
@@ -138,8 +140,30 @@ fun QalApp(
                         onEvent = viewModel::onEvent,
                         onBack = { navController.popBackStack() },
                         onExport = { navController.navigate(RouteExport(projectId = route.projectId)) },
+                        onTranscribe = {
+                            val uri = state.project.sourceUri ?: state.project.sourcePath
+                            if (uri != null) {
+                                navController.navigate(RouteTranscribe(route.projectId, uri))
+                            }
+                        },
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@composable,
+                    )
+                }
+
+                composable<RouteTranscribe>(
+                    // Deep link: qal://transcribe/<projectId>?sourceUri=<uri>
+                    deepLinks = listOf(
+                        navDeepLink<RouteTranscribe>(
+                            basePath = "qal://transcribe/{projectId}?sourceUri={sourceUri}",
+                        )
+                    ),
+                ) { entry ->
+                    val route = entry.toRoute<RouteTranscribe>()
+                    com.qal.transcribe.TranscriptionScreen(
+                        projectId = route.projectId,
+                        sourceUri = route.sourceUri,
+                        onDone = { navController.popBackStack() },
                     )
                 }
 

@@ -119,3 +119,27 @@ interface ExportJobDao {
         updatedAt: Long,
     )
 }
+
+@Dao
+interface TranscriptionDao {
+    @Query("SELECT * FROM transcriptions WHERE id = :id")
+    suspend fun get(id: String): TranscriptionEntity?
+
+    @Query("SELECT * FROM transcriptions WHERE projectId = :projectId ORDER BY createdAt DESC")
+    fun observeForProject(projectId: String): Flow<List<TranscriptionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: TranscriptionEntity)
+
+    @Query("UPDATE transcriptions SET bytes = :bytes, percent = :percent, state = :stage, updatedAt = :now WHERE id = :id")
+    suspend fun updateProgress(id: String, bytes: Long, percent: Int, stage: String, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE transcriptions SET state = :stage, updatedAt = :now WHERE id = :id")
+    suspend fun updateStage(id: String, stage: String, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE transcriptions SET state = 'failed', errorCode = :code, updatedAt = :now WHERE id = :id")
+    suspend fun fail(id: String, code: String, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE transcriptions SET state = 'ready', updatedAt = :now WHERE id = :id")
+    suspend fun markReady(id: String, now: Long = System.currentTimeMillis())
+}

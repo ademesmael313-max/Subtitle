@@ -37,3 +37,29 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         database.execSQL("CREATE INDEX IF NOT EXISTS `index_export_jobs_status` ON `export_jobs` (`status`)")
     }
 }
+
+/** Phase 5: the app-side mirror of a backend transcription job. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS transcriptions (
+                id TEXT NOT NULL PRIMARY KEY,
+                projectId TEXT NOT NULL,
+                backendJobId TEXT NOT NULL,
+                sourceUri TEXT NOT NULL,
+                language TEXT NOT NULL,
+                targetLanguage TEXT,
+                state TEXT NOT NULL,
+                bytes INTEGER NOT NULL,
+                percent INTEGER NOT NULL,
+                errorCode TEXT,
+                createdAt INTEGER NOT NULL,
+                updatedAt INTEGER NOT NULL
+            )
+            """
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_transcriptions_projectId ON transcriptions(projectId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_transcriptions_state ON transcriptions(state)")
+    }
+}

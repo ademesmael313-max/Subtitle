@@ -1,6 +1,7 @@
 package com.qal.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +55,7 @@ fun ToolSheetContent(
     state: EditorUiState,
     onEvent: (EditorEvent) -> Unit,
     onExport: () -> Unit = {},
+    onTranscribe: () -> Unit = {},
 ) {
     val colors = QalTheme.colors
     val type = QalTheme.type
@@ -76,7 +78,7 @@ fun ToolSheetContent(
             EditorTool.TIMING -> TimingTool(state)
             EditorTool.STYLE -> StyleTool(state, onEvent)
             EditorTool.TRANSLATE -> TranslateTool(state)
-            EditorTool.EXPORT -> ExportTool(state, onExport)
+            EditorTool.EXPORT -> ExportTool(state, onExport, onTranscribe)
         }
     }
 }
@@ -244,7 +246,7 @@ private fun TranslateTool(state: EditorUiState) {
 }
 
 @Composable
-private fun ExportTool(state: EditorUiState, onExport: () -> Unit) {
+private fun ExportTool(state: EditorUiState, onExport: () -> Unit, onTranscribe: () -> Unit) {
     val formats = listOf("MP4", "SRT", "VTT")
     var selected by remember { mutableStateOf(formats.first()) }
 
@@ -278,6 +280,22 @@ private fun ExportTool(state: EditorUiState, onExport: () -> Unit) {
             text = "Export keeps ${state.project.width} × ${state.project.height}",
             style = QalTheme.type.bodyMedium,
             color = QalTheme.colors.onSurfaceVariant,
+        )
+    }
+    Spacer(Modifier.height(QalTheme.spacing.sm))
+    Box(
+        modifier = Modifier
+            .height(48.dp)
+            .clip(QalTheme.shapes.pill)
+            .border(1.dp, QalTheme.colors.outline, QalTheme.shapes.pill)
+            .clickable(onClick = onTranscribe)
+            .padding(horizontal = QalTheme.spacing.xl),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "Get captions",
+            style = QalTheme.type.labelLarge,
+            color = QalTheme.colors.onSurface,
         )
     }
     Spacer(Modifier.height(QalTheme.spacing.md))
