@@ -7,6 +7,12 @@ __pycache__/
 benchmark/results/
 benchmark/data/audio/
 
+# Backend runtime artifacts (never commit audio or a database)
+backend/qal.db
+backend/qal.db-*
+backend/audio/
+backend/config/routing.json
+
 # Android / Gradle (phases 2+)
 .gradle/
 build/
