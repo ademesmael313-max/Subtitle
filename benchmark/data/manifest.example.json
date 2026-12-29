@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "name": "qal-creator-set-example",
+  "notes": "Example only. Audio files are not committed; see data/README.md.",
+  "clips": [
+    {
+      "id": "am-creator-001",
+      "path": "audio/am-creator-001.m4a",
+      "language": "am",
+      "duration_s": 42.5,
+      "license": "Written consent 2026-12-01 (creator A)",
+      "source": "Creator set v1, phone recording, indoor",
+      "split": "dev",
+      "speakers": 1,
+      "tags": ["music-bed", "code-switching-en"],
+      "reference": {
+        "kind": "words",
+        "text": "ሰላም፣ ዛሬ አዲስ ምርታችንን እናሳይዛለን። እባክዎ ይከተሉን።",
+        "words": [
+          {"text": "ሰላም", "start": 0.0, "end": 0.42, "confidence": 0.95},
+          {"text": "ዛሬ", "start": 0.5, "end": 0.9, "confidence": 0.9},
+          {"text": "አዲስ", "start": 1.0, "end": 1.45, "confidence": 0.88},
+          {"text": "ምርታችንን", "start": 1.5, "end": 2.3, "confidence": 0.8},
+          {"text": "እናሳይዛለን", "start": 2.4, "end": 3.4, "confidence": 0.72}
+        ]
+      }
+    },
+    {
+      "id": "ti-creator-001",
+      "path": "audio/ti-creator-001.m4a",
+      "language": "ti",
+      "duration_s": 31.0,
+      "license": "Written consent 2026-12-02 (creator B)",
+      "source": "Creator set v1, outdoor market",
+      "split": "dev",
+      "speakers": 1,
+      "tags": ["street-noise"],
+      "reference": {
+        "kind": "segments",
+        "text": "ሰላም፣ እዚ ናይ ምሁላት ፈተነ እዩ።",
+        "segments": [
+          {"start": 0.0, "end": 2.5, "text": "ሰላም፣ እዚ ናይ ምሁላት ፈተነ እዩ።"}
+        ]
+      }
+    }
+  ]
+}
