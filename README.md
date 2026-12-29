@@ -11,8 +11,8 @@ This repository is being built in phases, each approved before the next starts.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 1 | STT benchmark harness + provider recommendation | **Built, awaiting approval** |
-| 2 | Theme, motion tokens, navigation shell with sample data | Not started |
+| 1 | STT benchmark harness + provider recommendation | **Built, merged** |
+| 2 | Theme, motion tokens, navigation shell with sample data | **Written, not compiled** |
 | 3 | Import, preview, timeline editor | Not started |
 | 4 | Caption renderer + export | Not started |
 | 5 | Transcription and translation backend | Not started |
@@ -29,7 +29,7 @@ produces a gated per-language recommendation.
 cd benchmark
 pip install -r requirements.txt
 python3 -m qalbench smoke --out .qalbench/smoke   # offline end-to-end
-PYTHONPATH=. python3 -m pytest -q                 # 68 tests
+PYTHONPATH=. python3 -m pytest -q                 # 70 tests
 ```
 
 What it does:

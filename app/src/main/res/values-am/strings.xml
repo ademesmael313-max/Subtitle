@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">ቃል</string>
+    <string name="tab_projects">ፕሮጀክቶች</string>
+    <string name="tab_create">አዲስ</string>
+    <string name="tab_me">እኔ</string>
+    <string name="create_title">አዲስ ቪዲዮ</string>
+    <string name="create_hint">ከ gallery ያስገቡ ወይም ቪዲዮውን ለ ቃል ያጋሩ።</string>
+    <string name="create_gallery">ከ gallery ይምረጡ</string>
+    <string name="create_share">የተጋራ ቪዲዮ ያስገቡ</string>
+    <string name="me_title">እኔ</string>
+    <string name="me_credits">ክሬዲቶች</string>
+    <string name="me_plan">ፕላን</string>
+    <string name="me_brand_kit">የታላቅ መሳሪያ</string>
+    <string name="me_settings">ቅንብሎች</string>
+    <string name="me_left_handed">የግልበት ጊዜ ምርመራ</string>
+    <string name="editor_back">ወደ ፕሮጀክቶች ተመለስ</string>
+    <string name="export_title">ምርቱ ተዘጋጅቷል</string>
+    <string name="export_open">በ gallery ክፈት</string>
+    <string name="export_share">አጋራ</string>
+</resources>
