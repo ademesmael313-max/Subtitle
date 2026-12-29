@@ -1,6 +1,9 @@
 package com.qal.data
 
+import com.qal.model.BrandPresetRecord
 import com.qal.model.Caption
+import com.qal.model.ExportJob
+import com.qal.model.ExportStatus
 import com.qal.model.EditorDocument
 import com.qal.model.EditorStateRecord
 import com.qal.model.Project
@@ -74,4 +77,38 @@ class RoomProjectRepository @Inject constructor(
 
     override suspend fun editorState(projectId: String): EditorStateRecord? =
         editorStateDao.byProject(projectId)?.toModel()
+
+    override fun observeBrandPresets(): Flow<List<BrandPresetRecord>> =
+        database.brandPresetDao().observeAll().map { entities -> entities.map { it.toModel() } }
+
+    override suspend fun brandPresets(): List<BrandPresetRecord> =
+        database.brandPresetDao().all().map { it.toModel() }
+
+    override suspend fun saveBrandPreset(preset: BrandPresetRecord) =
+        database.brandPresetDao().upsert(preset.toEntity())
+
+    override suspend fun deleteBrandPreset(id: String) = database.brandPresetDao().delete(id)
+
+    override fun observeExportJobs(): Flow<List<ExportJob>> =
+        database.exportJobDao().observeAll().map { entities -> entities.map { it.toModel() } }
+
+    override suspend fun exportJobs(projectId: String): List<ExportJob> =
+        database.exportJobDao().forProject(projectId).map { it.toModel() }
+
+    override suspend fun exportJob(id: String): ExportJob? = database.exportJobDao().byId(id)?.toModel()
+
+    override suspend fun createExportJob(job: ExportJob) =
+        database.exportJobDao().upsert(job.toEntity())
+
+    override suspend fun updateExportJob(job: ExportJob) {
+        val now = System.currentTimeMillis()
+        database.exportJobDao().updateProgress(
+            id = job.id,
+            status = job.status.name,
+            progress = job.progress,
+            outputPath = job.outputPath,
+            error = job.error,
+            updatedAt = now,
+        )
+    }
 }

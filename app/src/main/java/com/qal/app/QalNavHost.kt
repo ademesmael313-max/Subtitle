@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -29,6 +30,7 @@ import androidx.navigation.toRoute
 import com.qal.design.theme.QalTheme
 import com.qal.editor.EditorScreen
 import com.qal.editor.EditorViewModel
+import com.qal.export.ExportViewModel
 import com.qal.imports.ImportScreen
 import com.qal.imports.ImportViewModel
 import com.qal.model.LanguageTag
@@ -51,7 +53,7 @@ data object RouteMe
 data class RouteEditor(val projectId: String)
 
 @Serializable
-data class RouteExport(val exportId: String)
+data class RouteExport(val projectId: String)
 
 // --- App shell --------------------------------------------------------------
 
@@ -135,19 +137,43 @@ fun QalApp(
                         player = viewModel.playerController,
                         onEvent = viewModel::onEvent,
                         onBack = { navController.popBackStack() },
+                        onExport = { navController.navigate(RouteExport(projectId = route.projectId)) },
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@composable,
                     )
                 }
 
                 composable<RouteExport>(
-                    deepLinks = listOf(navDeepLink<RouteExport>(basePath = "qal://export/{exportId}")),
+                    // Deep link: qal://export/<projectId> opens the export screen
+                    // for that project straight from a notification or a link.
+                    deepLinks = listOf(navDeepLink<RouteExport>(basePath = "qal://export/{projectId}")),
                 ) { entry ->
                     val route = entry.toRoute<RouteExport>()
-                    ExportScreen(
-                        exportId = route.exportId,
-                        onBack = { navController.popBackStack() },
-                    )
+                    val viewModel: ExportViewModel = hiltViewModel()
+                    val state by viewModel.state.collectAsStateWithLifecycle()
+                    val context = LocalContext.current
+                    val project = state.project
+                    if (project != null) {
+                        com.qal.export.ExportScreen(
+                            state = state,
+                            project = project,
+                            frame = state.frame,
+                            language = state.language,
+                            onStart = { style, exportFrame, language ->
+                                viewModel.start(style, exportFrame, language)
+                            },
+                            onToggleSrt = viewModel::setIncludeSrt,
+                            onToggleVtt = viewModel::setIncludeVtt,
+                            onCancel = viewModel::cancel,
+                            onOpen = { path -> openInGallery(context, path) },
+                            onShare = { path -> shareVideo(context, path) },
+                            onBack = { navController.popBackStack() },
+                        )
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            androidx.compose.material3.Text("Loading project…", color = QalTheme.colors.onSurfaceVariant)
+                        }
+                    }
                 }
             }
 
@@ -179,5 +205,28 @@ fun QalApp(
                     },
             )
         }
+    }
+}
+
+/** Opens an exported video in the system gallery player. */
+private fun openInGallery(context: android.content.Context, path: String) {
+    val uri = android.net.Uri.parse(path)
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "video/*")
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    runCatching { context.startActivity(intent) }
+}
+
+/** Shares an exported video with another app. */
+private fun shareVideo(context: android.content.Context, path: String) {
+    val uri = android.net.Uri.parse(path)
+    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "video/*"
+        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    runCatching {
+        context.startActivity(android.content.Intent.createChooser(intent, "Share video"))
     }
 }

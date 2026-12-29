@@ -3,6 +3,8 @@ package com.qal.data
 import com.qal.model.Caption
 import com.qal.model.EditorDocument
 import com.qal.model.EditorStateRecord
+import com.qal.model.BrandPresetRecord
+import com.qal.model.ExportJob
 import com.qal.model.Project
 import kotlinx.coroutines.flow.Flow
 
@@ -42,4 +44,26 @@ interface ProjectRepository {
     suspend fun saveEditorState(state: EditorStateRecord)
 
     suspend fun editorState(projectId: String): EditorStateRecord?
+
+    // --- brand presets ----------------------------------------------------
+
+    fun observeBrandPresets(): Flow<List<BrandPresetRecord>>
+
+    suspend fun brandPresets(): List<BrandPresetRecord>
+
+    suspend fun saveBrandPreset(preset: BrandPresetRecord)
+
+    suspend fun deleteBrandPreset(id: String)
+
+    // --- export jobs ------------------------------------------------------
+
+    fun observeExportJobs(): Flow<List<ExportJob>>
+
+    suspend fun exportJobs(projectId: String): List<ExportJob>
+
+    suspend fun exportJob(id: String): ExportJob?
+
+    suspend fun createExportJob(job: ExportJob)
+
+    suspend fun updateExportJob(job: ExportJob)
 }

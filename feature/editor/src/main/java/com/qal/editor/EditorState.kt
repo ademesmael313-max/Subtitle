@@ -39,6 +39,8 @@ data class EditorUiState(
     val loopCaptionId: String? = null,
     val safeZoneVisible: Boolean = false,
     val autosave: AutosaveState = AutosaveState.Idle,
+    val style: com.qal.render.CaptionStyle = com.qal.render.CaptionStyle.forPreset(com.qal.render.CaptionPreset.CLEAN),
+    val brandPresets: List<com.qal.model.BrandPresetRecord> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
 ) {

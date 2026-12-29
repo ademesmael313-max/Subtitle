@@ -26,12 +26,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -87,7 +89,7 @@ fun PreviewSurface(
                 update = { view -> view.player = player.exoPlayer },
             )
 
-            CaptionOverlay(state)
+            CaptionRendererOverlay(state = state)
 
             if (state.safeZoneVisible) {
                 SafeZoneGuide(preset = SafeZonePreset.REELS, modifier = Modifier.fillMaxSize())
@@ -122,23 +124,34 @@ fun PreviewSurface(
     }
 }
 
-/** The caption that is on screen at the playhead, in the script's own metrics. */
+/**
+ * The caption overlay.
+ *
+ * This is the *same* renderer the export uses, handed the preview's canvas and the
+ * preview's frame size. There is no Compose text layout for captions anywhere in
+ * the app: what you see here is what the encoder writes, because both call
+ * [CaptionRenderer.drawFrame] with a relative frame spec.
+ */
 @Composable
-private fun CaptionOverlay(state: EditorUiState) {
-    val caption = state.captionAt(state.playbackPositionMs) ?: return
-    val type = QalTheme.type
-    val isEthiopic = state.project.language.isEthiopic
-    val style = if (isEthiopic) type.ethiopicCaption else type.captionLarge
+private fun CaptionRendererOverlay(state: EditorUiState) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val fontBook = remember { com.qal.render.FontBook(context) }
+    val renderer = remember(fontBook) { com.qal.render.CaptionRenderer(fontBook = fontBook) }
 
-    Text(
-        text = caption.text,
-        style = style,
-        color = Color.White,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(horizontal = 24.dp, vertical = 48.dp),
-    )
+    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+        val frame = com.qal.render.FrameSpec(
+            widthPx = size.width.toInt().coerceAtLeast(1),
+            heightPx = size.height.toInt().coerceAtLeast(1),
+        )
+        renderer.drawFrame(
+            canvas = drawContext.canvas.nativeCanvas,
+            frame = frame,
+            captions = state.captions,
+            style = state.style,
+            timeMs = state.playbackPositionMs,
+            isEthiopic = state.project.language.isEthiopic,
+        )
+    }
 }
 
 @Composable

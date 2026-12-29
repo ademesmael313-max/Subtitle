@@ -57,6 +57,8 @@ dependencies {
     implementation(project(":feature:projects"))
     implementation(project(":feature:import"))
     implementation(project(":feature:editor"))
+    implementation(project(":feature:export"))
+    implementation(project(":render"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -69,6 +71,8 @@ dependencies {
 
     implementation(libs.hilt.android)
     implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.hilt.work)
+    implementation(libs.work.runtime.ktx)
     ksp(libs.hilt.compiler)
 
     implementation(platform(libs.compose.bom))

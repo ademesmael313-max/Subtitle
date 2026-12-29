@@ -1,6 +1,9 @@
 package com.qal.data
 
+import com.qal.model.BrandPresetRecord
 import com.qal.model.Caption
+import com.qal.model.ExportJob
+import com.qal.model.ExportStatus
 import com.qal.model.CaptionFlag
 import com.qal.model.EditorStateRecord
 import com.qal.model.EditorTool
@@ -127,3 +130,39 @@ private fun parseFlags(raw: String): Set<CaptionFlag> =
     raw.split(',').mapNotNull { token ->
         CaptionFlag.entries.firstOrNull { it.name == token.trim() }
     }.toSet()
+
+internal fun BrandPresetEntity.toModel(): BrandPresetRecord = BrandPresetRecord(
+    id = id,
+    name = name,
+    style = style,
+    updatedAtEpochMs = updatedAtEpochMs,
+)
+
+internal fun BrandPresetRecord.toEntity(): BrandPresetEntity = BrandPresetEntity(
+    id = id,
+    name = name,
+    style = style,
+    updatedAtEpochMs = updatedAtEpochMs,
+)
+
+internal fun ExportJobEntity.toModel(): ExportJob = ExportJob(
+    id = id,
+    projectId = projectId,
+    status = ExportStatus.entries.firstOrNull { it.name == status } ?: ExportStatus.QUEUED,
+    progress = progress,
+    outputPath = outputPath,
+    error = error,
+    createdAtEpochMs = createdAtEpochMs,
+    updatedAtEpochMs = updatedAtEpochMs,
+)
+
+internal fun ExportJob.toEntity(): ExportJobEntity = ExportJobEntity(
+    id = id,
+    projectId = projectId,
+    status = status.name,
+    progress = progress,
+    outputPath = outputPath,
+    error = error,
+    createdAtEpochMs = createdAtEpochMs,
+    updatedAtEpochMs = updatedAtEpochMs,
+)

@@ -76,3 +76,46 @@ interface EditorStateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(state: EditorStateEntity)
 }
+
+@Dao
+interface BrandPresetDao {
+    @Query("SELECT * FROM brand_presets ORDER BY updatedAtEpochMs DESC")
+    fun observeAll(): Flow<List<BrandPresetEntity>>
+
+    @Query("SELECT * FROM brand_presets ORDER BY updatedAtEpochMs DESC")
+    suspend fun all(): List<BrandPresetEntity>
+
+    @Query("SELECT * FROM brand_presets WHERE id = :id")
+    suspend fun byId(id: String): BrandPresetEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(preset: BrandPresetEntity)
+
+    @Query("DELETE FROM brand_presets WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface ExportJobDao {
+    @Query("SELECT * FROM export_jobs ORDER BY createdAtEpochMs DESC")
+    fun observeAll(): Flow<List<ExportJobEntity>>
+
+    @Query("SELECT * FROM export_jobs WHERE projectId = :projectId ORDER BY createdAtEpochMs DESC")
+    suspend fun forProject(projectId: String): List<ExportJobEntity>
+
+    @Query("SELECT * FROM export_jobs WHERE id = :id")
+    suspend fun byId(id: String): ExportJobEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(job: ExportJobEntity)
+
+    @Query("UPDATE export_jobs SET status = :status, progress = :progress, outputPath = :outputPath, error = :error, updatedAtEpochMs = :updatedAt WHERE id = :id")
+    suspend fun updateProgress(
+        id: String,
+        status: String,
+        progress: Float,
+        outputPath: String?,
+        error: String?,
+        updatedAt: Long,
+    )
+}

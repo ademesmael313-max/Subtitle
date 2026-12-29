@@ -55,6 +55,7 @@ fun EditorScreen(
     player: PlayerController?,
     onEvent: (EditorEvent) -> Unit,
     onBack: () -> Unit,
+    onExport: () -> Unit = {},
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     modifier: Modifier = Modifier,
@@ -129,6 +130,7 @@ fun EditorScreen(
                     tool = tool,
                     state = state,
                     onEvent = onEvent,
+                    onExport = onExport,
                 )
             }
         }

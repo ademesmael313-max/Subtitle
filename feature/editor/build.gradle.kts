@@ -38,6 +38,7 @@ dependencies {
     implementation(project(":core:design"))
     implementation(project(":core:data"))
     api(project(":core:media"))
+    implementation(project(":render"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

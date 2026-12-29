@@ -73,3 +73,27 @@ data class EditorStateEntity(
     val leftHanded: Boolean,
     val updatedAtEpochMs: Long,
 )
+
+@Entity(tableName = "brand_presets")
+data class BrandPresetEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    /** `CaptionStyle.encode()` — the database stores it, it does not interpret it. */
+    val style: String,
+    val updatedAtEpochMs: Long,
+)
+
+@Entity(
+    tableName = "export_jobs",
+    indices = [Index("projectId"), Index("status")],
+)
+data class ExportJobEntity(
+    @PrimaryKey val id: String,
+    val projectId: String,
+    val status: String,
+    val progress: Float,
+    val outputPath: String?,
+    val error: String?,
+    val createdAtEpochMs: Long,
+    val updatedAtEpochMs: Long,
+)

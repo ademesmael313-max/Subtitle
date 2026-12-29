@@ -21,6 +21,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +36,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qal.design.theme.QalTheme
 import com.qal.model.CaptionFlag
+import com.qal.render.CaptionPreset
+import com.qal.render.CaptionStyle
+import com.qal.render.decodeCaptionStyle
 import com.qal.model.EditorTool
 
 /**
@@ -46,6 +53,7 @@ fun ToolSheetContent(
     tool: EditorTool,
     state: EditorUiState,
     onEvent: (EditorEvent) -> Unit,
+    onExport: () -> Unit = {},
 ) {
     val colors = QalTheme.colors
     val type = QalTheme.type
@@ -66,9 +74,9 @@ fun ToolSheetContent(
         when (tool) {
             EditorTool.TEXT -> TextTool(state, onEvent)
             EditorTool.TIMING -> TimingTool(state)
-            EditorTool.STYLE -> StyleTool()
+            EditorTool.STYLE -> StyleTool(state, onEvent)
             EditorTool.TRANSLATE -> TranslateTool(state)
-            EditorTool.EXPORT -> ExportTool(state)
+            EditorTool.EXPORT -> ExportTool(state, onExport)
         }
     }
 }
@@ -132,30 +140,34 @@ private fun TimingTool(state: EditorUiState) {
 }
 
 @Composable
-private fun StyleTool() {
-    val presets = listOf(
-        "Clean", "Bold pop", "Karaoke", "Boxed", "Typewriter",
-        "News lower-third", "Bounce", "Minimal",
-    )
-    var selected by remember { mutableStateOf(presets.first()) }
+private fun StyleTool(state: EditorUiState, onEvent: (EditorEvent) -> Unit) {
+    val colors = QalTheme.colors
+    val type = QalTheme.type
+    val spacing = QalTheme.spacing
+    val shapes = QalTheme.shapes
+    var name by remember { mutableStateOf("") }
 
-    Column(verticalArrangement = Arrangement.spacedBy(QalTheme.spacing.sm)) {
-        presets.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(QalTheme.spacing.sm)) {
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        Text("Presets", style = type.labelLarge, color = colors.onSurfaceVariant)
+        CaptionPreset.entries.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 row.forEach { preset ->
+                    val selected = state.style.preset == preset
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(QalTheme.shapes.chip)
-                            .background(if (preset == selected) QalTheme.colors.accent else QalTheme.colors.surfaceVariant)
-                            .clickable { selected = preset }
-                            .padding(vertical = QalTheme.spacing.md),
+                            .clip(shapes.chip)
+                            .background(if (selected) colors.accent else colors.surfaceVariant)
+                            .clickable {
+                                onEvent(EditorEvent.SelectStyle(CaptionStyle.forPreset(preset)))
+                            }
+                            .padding(vertical = spacing.md),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = preset,
-                            style = QalTheme.type.labelLarge,
-                            color = if (preset == selected) QalTheme.colors.onAccent else QalTheme.colors.onSurface,
+                            text = preset.label,
+                            style = type.labelLarge,
+                            color = if (selected) colors.onAccent else colors.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -164,9 +176,51 @@ private fun StyleTool() {
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+
+        Text("Brand presets", style = type.labelLarge, color = colors.onSurfaceVariant)
+        if (state.brandPresets.isEmpty()) {
+            Note("No saved styles yet. Save the current look below.")
+        } else {
+            state.brandPresets.forEach { record ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shapes.chip)
+                        .background(colors.surfaceVariant)
+                        .clickable {
+                            onEvent(EditorEvent.SelectStyle(decodeCaptionStyle(record.style)))
+                        }
+                        .padding(spacing.md),
+                ) {
+                    Text(record.name, style = type.bodyLarge, color = colors.onSurface)
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = type.bodyLarge.copy(color = colors.onSurface),
+            label = { Text("Save this style as") },
+            singleLine = true,
+        )
+        Box(
+            modifier = Modifier
+                .height(48.dp)
+                .clip(shapes.pill)
+                .background(colors.accent)
+                .clickable(enabled = name.isNotBlank()) {
+                    onEvent(EditorEvent.SaveBrandPreset(name, state.style))
+                    name = ""
+                }
+                .padding(horizontal = spacing.lg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Save brand preset", style = type.labelLarge, color = colors.onAccent)
+        }
+        Note("One renderer draws the preview and the export, so a preset you pick here is the one that ships.")
     }
-    Spacer(Modifier.height(QalTheme.spacing.md))
-    Note("One renderer drives preview and export, so the preset you pick here is the one that ships. Presets arrive in phase 4.")
 }
 
 @Composable
@@ -190,7 +244,7 @@ private fun TranslateTool(state: EditorUiState) {
 }
 
 @Composable
-private fun ExportTool(state: EditorUiState) {
+private fun ExportTool(state: EditorUiState, onExport: () -> Unit) {
     val formats = listOf("MP4", "SRT", "VTT")
     var selected by remember { mutableStateOf(formats.first()) }
 
@@ -226,8 +280,20 @@ private fun ExportTool(state: EditorUiState) {
             color = QalTheme.colors.onSurfaceVariant,
         )
     }
+    Spacer(Modifier.height(QalTheme.spacing.md))
+    Box(
+        modifier = Modifier
+            .height(48.dp)
+            .clip(QalTheme.shapes.pill)
+            .background(QalTheme.colors.accent)
+            .clickable(onClick = onExport)
+            .padding(horizontal = QalTheme.spacing.xl),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Export MP4", style = QalTheme.type.labelLarge, color = QalTheme.colors.onAccent)
+    }
     Spacer(Modifier.height(QalTheme.spacing.sm))
-    Note("Render pipeline arrives in phase 4. The progress ring wraps the thumbnail and becomes the result card.")
+    Note("Export runs as a foreground job: you can leave the screen, and the progress ring becomes the result card.")
 }
 
 @Composable
