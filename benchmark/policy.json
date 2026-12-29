@@ -1,4 +1,6 @@
 {
+  "rule": "wer_first",
+  "wer_tie_band": 0.02,
   "weights": {
     "wer": 0.5,
     "boundary_f1": 0.3,
@@ -8,14 +10,17 @@
     "min_clips": 10,
     "min_audio_minutes": 5.0,
     "require_word_timestamps": true,
+    "max_median_timing_error_ms": 300.0,
     "max_cost_per_minute_usd": 0.05,
     "max_wer": 0.6,
     "require_known_price": true
   },
   "boundary_tolerance_ms": 300.0,
   "notes": [
-    "Weights and gates are product decisions, not measurements. Change them deliberately and record why.",
-    "min_clips/min_audio_minutes exist so a provider cannot win on three lucky clips.",
-    "require_word_timestamps is non-negotiable while the editor timeline depends on word boundaries."
+    "Lowest WER wins. Within wer_tie_band, better median timing wins, then lower cost.",
+    "A provider whose median timing error exceeds 300 ms is rejected: the timeline cannot be built on it.",
+    "min_clips/min_audio_minutes stop a provider winning on a few lucky clips.",
+    "require_word_timestamps is non-negotiable while the editor timeline depends on word boundaries.",
+    "require_known_price stops an unpriced provider winning by default."
   ]
 }

@@ -16,9 +16,11 @@ def _register(cls: type[SttProvider]) -> type[SttProvider]:
     return cls
 
 
+from .addis import AddisProvider  # noqa: E402
 from .assemblyai import AssemblyAiProvider  # noqa: E402
 from .azure_speech import AzureSpeechProvider  # noqa: E402
 from .deepgram import DeepgramProvider  # noqa: E402
+from .elevenlabs import ElevenLabsProvider  # noqa: E402
 from .dryrun import DryrunProvider  # noqa: E402
 from .google_stt import GoogleSttProvider  # noqa: E402
 from .openai_whisper import OpenAiTranscribeProvider  # noqa: E402
@@ -29,6 +31,8 @@ _register(DeepgramProvider)
 _register(AzureSpeechProvider)
 _register(OpenAiTranscribeProvider)
 _register(AssemblyAiProvider)
+_register(AddisProvider)
+_register(ElevenLabsProvider)
 
 
 def provider_names() -> list[str]:
@@ -54,13 +58,17 @@ def default_models() -> dict[str, list[str]]:
         "azure": ["fast-transcription"],
         "openai": ["gpt-transcribe"],
         "assemblyai": ["best"],
+        "addis": ["scribe"],
+        "elevenlabs": ["scribe_v2"],
     }
 
 
 __all__ = [
+    "AddisProvider",
     "AssemblyAiProvider",
     "AzureSpeechProvider",
     "DeepgramProvider",
+    "ElevenLabsProvider",
     "DryrunProvider",
     "GoogleSttProvider",
     "OpenAiTranscribeProvider",

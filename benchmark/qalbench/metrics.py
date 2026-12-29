@@ -17,6 +17,8 @@ word-level numbers.
 
 from __future__ import annotations
 
+import statistics
+
 from dataclasses import dataclass, field
 
 from .alignment import paired_indices
@@ -66,6 +68,7 @@ class ClipScore:
     timestamp_source: str  # "words" | "segments" | "none"
     start_mae_ms: float | None = None
     end_mae_ms: float | None = None
+    median_start_error_ms: float | None = None
     start_p95_ms: float | None = None
     end_p95_ms: float | None = None
     boundary_f1: float | None = None
@@ -97,6 +100,7 @@ class Summary:
     timestamp_source: str
     start_mae_ms: float | None
     end_mae_ms: float | None
+    median_start_error_ms: float | None
     boundary_f1: float | None
     speech_coverage: float | None
     confidence_mean: float | None
@@ -298,6 +302,7 @@ def _score_word_timestamps(
             false_positives += 1
 
     score.start_mae_ms = 1000 * (sum(start_deltas) / len(start_deltas)) if start_deltas else None
+    score.median_start_error_ms = 1000 * statistics.median(start_deltas) if start_deltas else None
     score.end_mae_ms = 1000 * (sum(end_deltas) / len(end_deltas)) if end_deltas else None
     score.start_p95_ms = 1000 * _percentile(start_deltas, 95) if start_deltas else None
     score.end_p95_ms = 1000 * _percentile(end_deltas, 95) if end_deltas else None
@@ -383,6 +388,11 @@ def aggregate(scores: list[ClipScore], *, language: str, provider: str, model: s
         pooled_cer=_mean([s.cer for s in subset]) or 0.0,
         timestamp_source=timestamp_source,
         start_mae_ms=_mean([s.start_mae_ms for s in subset if s.start_mae_ms is not None]),
+        median_start_error_ms=statistics.median(
+            [s.median_start_error_ms for s in subset if s.median_start_error_ms is not None]
+        )
+        if any(s.median_start_error_ms is not None for s in subset)
+        else None,
         end_mae_ms=_mean([s.end_mae_ms for s in subset if s.end_mae_ms is not None]),
         boundary_f1=_mean([s.boundary_f1 for s in subset if s.boundary_f1 is not None]),
         speech_coverage=_mean([s.speech_coverage for s in subset if s.speech_coverage is not None]),

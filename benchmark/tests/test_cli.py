@@ -35,3 +35,21 @@ def test_providers_command_lists_coverage(capsys):
     assert "google" in out
     assert "deepgram" in out
     assert "dryrun" in out
+
+
+def test_runner_cache_layout_and_legacy_raw(tmp_path):
+    import json
+
+    from qalbench.runner import load_records, record_path
+
+    out = tmp_path / "results"
+    record = {"status": "ok", "provider": "x", "model": "m", "clip_id": "c1", "language": "am"}
+    path = record_path(out, "x", "m", "c1")
+    assert "cache" in str(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record), encoding="utf-8")
+    legacy = out / "raw" / "x__m" / "c2.json"
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_text(json.dumps({"status": "ok", "clip_id": "c2"}), encoding="utf-8")
+    records = load_records(out)
+    assert {r["clip_id"] for r in records} == {"c1", "c2"}

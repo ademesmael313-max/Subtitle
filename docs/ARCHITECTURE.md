@@ -27,41 +27,36 @@ provider choice stays a server-side configuration change.
 
 ## 2. Module structure (Gradle multi-module)
 
-Dependency rule: `feature → core/data/media`, never `feature → feature`, never
-`data → feature`.
+The approved shape is deliberately small: five core modules, four feature
+modules, the backend and the benchmark tooling.
 
 ```
 :app                     single activity, Hilt graph, Navigation host, deep links
-:core:model              pure Kotlin domain: Project, Caption, Word, Style, Job, Ledger
-:core:common             Result types, dispatchers, clock, id generation
-:core:designsystem       custom Material 3 theme, Noto Sans + Noto Sans Ethiopic,
+:core:design             custom Material 3 theme, Noto Sans + Noto Sans Ethiopic,
                          motion tokens (one file), reduced-motion policy
-:core:testing            fakes, turbine helpers, screenshot-test harness
-:data:database           Room: projects, captions, words, styles, jobs, outbox
-:data:preferences        DataStore: settings, left-handed mode, glossary, brand kit
-:data:repository         ProjectRepository, CaptionRepository, JobRepository (offline-first)
-:data:network            Retrofit/Ktor client, auth, idempotency keys, config fetch
-:data:payments           BillingProvider interface + PlayBillingProvider (Play build)
-:media:player            ExoPlayer wrapper, segment looping, tap-to-retime capture
-:media:transformer       Media3 Transformer export, resolution/audio-sync policy
-:media:captions          ★ the single caption renderer (see §3)
-:media:audio             extraction, compression to <= 1 MB, waveform, VAD
-:media:faces             ML Kit face detection for caption placement
-:speech:api              SttProvider, TranslationProvider interfaces + models
-:speech:client           calls our API, maps responses, handles job polling
-:work:uploads            WorkManager: resumable audio upload, queue when offline
-:work:renders            WorkManager: export jobs, progress, cancellation
+:core:model              pure Kotlin domain: Project, Caption, Word, Style, Job, Ledger
+:core:data               Room (projects, captions, words, styles, jobs, outbox),
+                         DataStore (settings, glossary, brand kit), repositories,
+                         WorkManager (uploads, renders), API client, billing interface
+:render                  ★ the shared preview/export caption renderer (see §3)
 :feature:projects        project grid, import entry points, empty/error states
-:feature:create          import sheet, language pickers, transcribe flow
-:feature:editor          full-screen editor shell, tool dock, sheets
-:feature:editor:timeline waveform, zoom, split/merge/insert/delete, retime
-:feature:editor:style    8 presets + controls, safe-zone overlay
-:feature:editor:translate source/translation side-by-side, staleness rules
-:feature:editor:export   render progress, MP4 + SRT/VTT, batch languages
-:feature:me              credits, plan, brand kit, settings, glossary
-:feature:auth            phone/Google sign-in, guest mode
-:backend                 Ktor service (separate deployable, same repo)
+:feature:import          gallery/share import, language pickers, transcribe flow
+:feature:editor          full-screen editor: preview, timeline, style, translate,
+                         confidence heatmap, retime, undo/redo
+:feature:export          render progress, MP4 + SRT/VTT, batch languages
+backend/                 Ktor service: provider adapters, credit ledger, billing,
+                         config (safe zones, languages, prices)
+tools/stt-bench/         the phase-1 Python benchmark (currently benchmark/)
 ```
+
+Dependency rule: `feature → core`, never `feature → feature`, never `core → feature`.
+`:render` depends only on `:core:model` and `:core:design`, so it can be unit
+tested and screenshot tested without an emulator.
+
+Where the earlier, finer-grained proposal folds in: media playback, audio
+extraction/compression, face detection, the speech client and WorkManager
+workers all live inside `:core:data` (or `:render` for caption drawing), because
+they are implementation details of the same data flow rather than features.
 
 ## 3. The decision that makes preview and export match
 

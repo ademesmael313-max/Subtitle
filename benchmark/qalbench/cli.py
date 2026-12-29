@@ -17,6 +17,7 @@ import json
 import sys
 from pathlib import Path
 
+from .clips import build_manifest_from_clips
 from .languages import LANGUAGES
 from .manifest import ManifestError, load_manifest
 from .metrics import summarize_all
@@ -38,6 +39,23 @@ def _parse_models(values: list[str] | None) -> dict[str, str]:
         provider, model = item.split("=", 1)
         models[provider.strip()] = model.strip()
     return models
+
+
+def cmd_manifest_from_clips(args: argparse.Namespace) -> int:
+    manifest, warnings = build_manifest_from_clips(
+        args.clips,
+        license=args.license,
+        source=args.source,
+        languages=_split(args.languages) if args.languages else None,
+        dev_ratio=args.dev_ratio,
+    )
+    from .manifest import dump_manifest
+
+    dump_manifest(manifest, args.out)
+    print(f"wrote {args.out}: {len(manifest.clips)} clips across {len(manifest.languages)} languages")
+    for warning in warnings:
+        print(f"  warning: {warning}", file=sys.stderr)
+    return 0
 
 
 def cmd_providers(args: argparse.Namespace) -> int:
@@ -204,9 +222,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--allow-missing-audio", action="store_true")
     p.set_defaults(func=cmd_validate)
 
+    p = sub.add_parser("manifest-from-clips", help="build a manifest from clips/<language>/")
+    p.add_argument("--clips", required=True, help="directory containing language folders")
+    p.add_argument("--out", default="data/manifest.json")
+    p.add_argument("--license", required=True, help="licence or consent reference for every clip")
+    p.add_argument("--source", default="clips directory")
+    p.add_argument("--languages", help="comma separated language filter")
+    p.add_argument("--dev-ratio", type=float, default=0.8)
+    p.set_defaults(func=cmd_manifest_from_clips)
+
     p = sub.add_parser("run", help="run (or resume) the benchmark")
     p.add_argument("--manifest", required=True)
-    p.add_argument("--out", required=True)
+    p.add_argument("--out", default="results")
     p.add_argument("--providers", required=True, help="comma separated, e.g. google,deepgram")
     p.add_argument("--models", action="append", help="provider=model override, repeatable")
     p.add_argument("--split", default="dev", choices=["dev", "test", "all"])
@@ -218,13 +245,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("score", help="score cached results")
     p.add_argument("--manifest", required=True)
-    p.add_argument("--out", required=True)
+    p.add_argument("--out", default="results")
     p.add_argument("--tolerance-ms", type=float, default=300.0)
     p.set_defaults(func=cmd_score)
 
     p = sub.add_parser("report", help="render the markdown report")
     p.add_argument("--manifest", required=True)
-    p.add_argument("--out", required=True)
+    p.add_argument("--out", default="results")
     p.add_argument("--markdown", default="report.md")
     p.add_argument("--policy", default=None)
     p.add_argument("--with-recommendation", action="store_true")
@@ -232,7 +259,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("recommend", help="per-language provider recommendation")
     p.add_argument("--manifest", required=True)
-    p.add_argument("--out", required=True)
+    p.add_argument("--out", default="results")
     p.add_argument("--policy", default=None)
     p.add_argument("--markdown", default=None)
     p.add_argument("--fail-on-insufficient", action="store_true")

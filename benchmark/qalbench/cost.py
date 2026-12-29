@@ -21,13 +21,26 @@ from dataclasses import dataclass
 class PriceCard:
     provider: str
     model: str
-    usd_per_audio_minute: float
-    billing_unit: str  # "second" | "started_15s" | "started_minute"
-    source_url: str
-    checked_on: str  # ISO date the rate was read
+    #: USD per audio minute.  None when the provider bills per output character.
+    usd_per_audio_minute: float | None = None
+    #: Local-currency price per 1,000 output characters (Addis bills this way).
+    local_per_1k_output_chars: float | None = None
+    currency: str = "USD"
+    #: Placeholder FX rate; the report prints the date it was read.
+    fx_to_usd: float = 1.0
+    billing_unit: str = "second"  # "second" | "started_15s" | "started_minute"
+    source_url: str = ""
+    checked_on: str = ""
     notes: str = ""
 
-    def cost(self, audio_seconds: float) -> float:
+    def cost(self, audio_seconds: float, output_chars: int | None = None) -> float | None:
+        """Cost in USD.  None when the card cannot price this clip."""
+        if self.local_per_1k_output_chars is not None:
+            if not output_chars:
+                return None
+            return output_chars / 1000.0 * self.local_per_1k_output_chars * self.fx_to_usd
+        if self.usd_per_audio_minute is None:
+            return None
         if self.billing_unit == "second":
             return audio_seconds / 60.0 * self.usd_per_audio_minute
         if self.billing_unit == "started_15s":
@@ -39,6 +52,23 @@ class PriceCard:
 # are placeholders for the first run and MUST be re-checked before a purchase
 # decision; the report prints the date next to every price.
 PRICE_CARDS: dict[tuple[str, str], PriceCard] = {
+    ("addis", "scribe"): PriceCard(
+        provider="addis",
+        model="scribe",
+        local_per_1k_output_chars=3.5,
+        currency="ETB",
+        # PLACEHOLDER: replace with the bank rate on the day of the run.
+        fx_to_usd=0.0195,
+        billing_unit="second",
+        source_url="https://addisassistant.com/pricing",
+        checked_on="2026-12-29",
+        notes=(
+            "3.5 ETB per 1,000 output characters. Latin-script languages produce "
+            "roughly twice the characters per minute of Amharic, so the per-minute "
+            "cost differs by language; the harness measures output characters from "
+            "the run instead of assuming a rate."
+        ),
+    ),
     ("google", "chirp_2"): PriceCard(
         provider="google",
         model="chirp_2",

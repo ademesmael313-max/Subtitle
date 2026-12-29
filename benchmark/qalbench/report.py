@@ -25,6 +25,7 @@ COLUMNS = (
     ("CER", "pooled_cer"),
     ("Boundary F1", "boundary_f1"),
     ("Start MAE ms", "start_mae_ms"),
+    ("Median start ms", "median_start_error_ms"),
     ("Confidence", "confidence_mean"),
     ("Low-conf words", "low_confidence_ratio"),
     ("Cost/min", "cost_per_minute"),
@@ -43,7 +44,7 @@ def _fmt(value, kind: str | None) -> str:
         return f"{value:.3f}"
     if kind == "confidence_mean":
         return f"{value:.2f}"
-    if kind in ("start_mae_ms", "end_mae_ms", "latency_p50_ms"):
+    if kind in ("start_mae_ms", "end_mae_ms", "median_start_error_ms", "latency_p50_ms"):
         return f"{value:.0f}"
     if kind in ("cost_per_minute", "cost_per_1k_correct_words"):
         return f"${value:.4f}"
@@ -119,18 +120,48 @@ def render_report(
 
     lines.append("## Prices used")
     lines.append("")
-    lines.append("| Provider | Model | USD / audio minute | Billing unit | Checked | Source |")
+    lines.append("| Provider | Model | Rate | Billing unit | Checked | Source |")
     lines.append("| --- | --- | --- | --- | --- | --- |")
     for card in PRICE_CARDS.values():
+        if card.local_per_1k_output_chars is not None:
+            rate = (
+                f"{card.local_per_1k_output_chars} {card.currency} / 1k output chars "
+                f"(fx {card.fx_to_usd} USD/{card.currency}, placeholder)"
+            )
+        elif card.usd_per_audio_minute is None:
+            rate = "unpriced (blocked by the price gate)"
+        else:
+            rate = f"${card.usd_per_audio_minute:.4f} / audio minute"
         lines.append(
-            f"| {card.provider} | {card.model} | {card.usd_per_audio_minute:.4f} | "
-            f"{card.billing_unit} | {card.checked_on} | {card.source_url} |"
+            f"| {card.provider} | {card.model} | {rate} | {card.billing_unit} | "
+            f"{card.checked_on} | {card.source_url} |"
         )
     lines.append("")
     lines.append(
         "Prices are dated inputs, not facts. Re-check them before any purchase decision; "
         "the ledger in production reads prices from the server, never from the app."
     )
+    lines.append("")
+    lines.append("## What each provider can support in the editor")
+    lines.append("")
+    lines.append(
+        "These are documented capabilities, not measurements. They decide which editor "
+        "features a provider can drive: punctuation feeds smart line breaks, per-word "
+        "confidence feeds the confidence heatmap, word timestamps feed the timeline."
+    )
+    lines.append("")
+    lines.append("| Provider | Model | Punctuation | Word confidence | Word timestamps |")
+    lines.append("| --- | --- | --- | --- | --- |")
+    from .providers import build_provider, default_models
+
+    for name in sorted(default_models()):
+        provider = build_provider(name, default_models()[name][0])
+        caps = provider.capabilities()
+        lines.append(
+            f"| {name} | {provider.model} | {'yes' if caps['punctuation'] else 'no'} | "
+            f"{'yes' if caps['word_confidence'] else 'no'} | "
+            f"{'yes' if caps['word_timestamps'] else 'no'} |"
+        )
     lines.append("")
     if recommendation:
         lines.append("## Recommendation")

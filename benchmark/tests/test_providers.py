@@ -7,7 +7,16 @@ from qalbench.providers.openai_whisper import OpenAiTranscribeProvider
 
 
 def test_registry_contains_every_adapter():
-    assert set(provider_names()) == {"dryrun", "google", "deepgram", "openai", "assemblyai", "azure"}
+    assert set(provider_names()) == {
+        "dryrun",
+        "google",
+        "deepgram",
+        "openai",
+        "assemblyai",
+        "azure",
+        "addis",
+        "elevenlabs",
+    }
 
 
 def test_unknown_provider_is_an_error():

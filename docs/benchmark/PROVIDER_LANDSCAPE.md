@@ -15,33 +15,61 @@ those, and only from measured clips.
 | OpenAI `gpt-transcribe` | ⚠️ ISO-639-1 hint accepted; accuracy unstated | ❌ not in Whisper's list | ❌ not in Whisper's list | ⚠️ `so` in Whisper's list | ❌ no word timestamps | OpenAI file transcription guide |
 | OpenAI `whisper-1` (legacy) | ✅ `am` | ❌ | ❌ | ✅ `so` | ✅ `verbose_json` + word granularity | OpenAI API reference |
 | AssemblyAI Universal-2 | ⚠️ `am` — vendor's own band: **>50 % WER** | ❌ not listed | ❌ not listed | ⚠️ `so` — vendor's own band: **>50 % WER** | ✅ `words[]` | AssemblyAI supported languages |
-| Addis AI (vendor claim) | claims ✅ | claims ✅ | claims ✅ | ❌ not claimed | claims ✅ | npm package `addisai` — marketing claim, unverified |
+| Addis AI Scribe | ✅ `am` | ✅ `om` | ✅ `ti` | ❌ not listed | ✅ word timings, **no punctuation, no confidence** | vendor SDK (`addisai`) — claim, contract unverified |
+| ElevenLabs Scribe v2/v3 | ✅ `amh` | ❌ not listed | ❌ not listed | ✅ `som` | ✅ word timings, **no confidence** | ElevenLabs speech-to-text docs |
 
 Legend: ✅ documented, ⚠️ listed but accuracy or feature support unverified,
 ❌ not documented.
 
 ## What each row means for the product
 
-* **Amharic** has the most candidates (Google, Azure, Deepgram, OpenAI legacy,
-  AssemblyAI). Expect a real competition; the decision will be timing quality
-  and cost, not availability.
+* **Amharic** has the most candidates (Addis, ElevenLabs, Google, Azure,
+  Deepgram, OpenAI legacy, AssemblyAI). Expect a real competition; the decision
+  will be timing quality and cost, not availability.
 * **Afaan Oromo** currently has **one** documented candidate (Google `om-ET`).
   A single candidate cannot be "recommended" in any meaningful sense — the
   harness will report insufficient evidence if Google fails its gates. Plan a
   fallback (English captions + manual entry, or a custom model).
-* **Tigrinya** has **no** documented major-provider candidate. This is the
-  launch risk. Options, in order of preference: (a) the creator set plus a
-  vendor that documents Tigrinya (Addis AI claims it — verify with the
-  harness), (b) a fine-tuned open model (e.g. Whisper large-v3 fine-tuned on
-  Common Voice Tigrinya + creator data) hosted by our backend, (c) ship without
-  Tigrinya captions at launch and say so.
-* **Somali** has Google, Azure, OpenAI legacy and AssemblyAI. AssemblyAI's own
-  accuracy band (>50 % WER) is a warning, not a disqualification — measure it.
+* **Tigrinya** has exactly one documented candidate: **Addis AI Scribe**, whose
+  claim comes from its own SDK documentation and has not been measured. If Addis
+  fails the gates, the options are (a) a fine-tuned open model (e.g. Whisper
+  large-v3 fine-tuned on Common Voice Tigrinya + creator data) hosted by our
+  backend, or (b) shipping without Tigrinya captions and saying so.
+* **Afaan Oromo** now has two documented candidates: Google `om-ET` and Addis
+  `om`. Addis reports 21.1 % WER on live Afaan Oromo in its own test — a
+  warning that correction UX, not raw accuracy, is the product.
+* **Somali** has ElevenLabs, Google, Azure, OpenAI legacy and AssemblyAI.
+  AssemblyAI's own accuracy band (>50 % WER) is a warning, not a
+  disqualification — measure it.
 * **OpenAI is mid-migration.** `gpt-4o-transcribe` and `whisper-1` are
   deprecated with a shutdown date of 2027-02-26; `gpt-transcribe` is current
   but exposes no word timestamps. That matters: without word timestamps the
   editor's timeline, tap-to-retime and karaoke highlight do not work. The
   harness gates on this.
+
+## Provisional picks vs documented coverage
+
+The product's provisional picks (Addis first for Amharic/Oromo/Tigrinya,
+ElevenLabs first for Somali/English) are consistent with the documented
+coverage above, with two caveats the run must settle:
+
+1. Addis's Tigrinya and Oromo support is a **vendor claim**; the HTTP contract
+   in `providers/addis.py` is marked unverified and must be confirmed before the
+   first paid run.
+2. ElevenLabs Scribe does **not** document Oromo or Tigrinya, so it cannot be a
+   challenger there no matter how good its Amharic and Somali are.
+
+## Product consequences of the two new vendors
+
+These are design inputs, not footnotes — each one changes an editor feature:
+
+| Behaviour | Consequence in the app |
+| --- | --- |
+| Addis returns no punctuation | Smart line breaks must use pauses and phrase heuristics; translation may need a punctuation pass before it |
+| Addis returns no per-word confidence | Confidence heatmap needs another signal (provider disagreement, or restrict the heatmap to providers that score) |
+| Addis captions start ~0.15 s late and end ~0.4 s early on long Amharic audio | Add measured padding; test it rather than assuming it |
+| Addis bills 3.5 ETB per 1,000 output characters | Latin-script languages cost ~2x per minute vs Amharic; price credits per language or absorb the gap |
+| ElevenLabs Scribe returns no per-word confidence | Same heatmap constraint as Addis |
 
 ## Things the desk research cannot tell us
 

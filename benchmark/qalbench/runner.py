@@ -60,7 +60,8 @@ def _atomic_write(path: Path, payload: dict) -> None:
 
 
 def record_path(out_dir: Path, provider: str, model: str, clip_id: str) -> Path:
-    return out_dir / "raw" / f"{provider}__{model}" / f"{clip_id}.json"
+    """Where one attempt is cached.  Delete this directory to re-query providers."""
+    return out_dir / "cache" / f"{provider}__{model}" / f"{clip_id}.json"
 
 
 def _select_clips(manifest: Manifest, options: RunOptions) -> list[Clip]:
@@ -157,15 +158,18 @@ def run_benchmark(
 
 
 def load_records(out_dir: str | Path) -> list[dict]:
-    root = Path(out_dir) / "raw"
-    if not root.exists():
-        return []
+    base = Path(out_dir)
+    # "cache" is the current layout; "raw" is accepted for older runs.
+    roots = [base / "cache", base / "raw"]
     records: list[dict] = []
-    for path in sorted(root.glob("*/*.json")):
-        try:
-            records.append(json.loads(path.read_text(encoding="utf-8")))
-        except json.JSONDecodeError:
+    for root in roots:
+        if not root.exists():
             continue
+        for path in sorted(root.glob("*/*.json")):
+            try:
+                records.append(json.loads(path.read_text(encoding="utf-8")))
+            except json.JSONDecodeError:
+                continue
     return records
 
 
@@ -205,7 +209,10 @@ def score_run(
         card = price_card(provider, model)
         cost = result.get("cost_usd")
         if cost is None:
-            cost = card.cost(clip.duration_s) if card else 0.0
+            # Character-priced providers (Addis) need the observed output length.
+            cost = card.cost(clip.duration_s, output_chars=len(str(result.get("text", "")))) if card else 0.0
+            if cost is None:
+                cost = 0.0
         scores.append(
             score_clip(
                 clip,
