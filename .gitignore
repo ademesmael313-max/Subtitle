@@ -1,0 +1,15 @@
+# Python benchmark tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.qalbench/
+benchmark/results/
+benchmark/data/audio/
+
+# Android / Gradle (phases 2+)
+.gradle/
+build/
+local.properties
+*.iml
+.idea/

@@ -1,1 +1,80 @@
-# Subtitle
+# Qal
+
+Short-video subtitle and translation app for Amharic, Afaan Oromo, Tigrinya,
+Somali and English. Import a vertical clip, get accurate styled captions, fix
+them with your thumb, export for Reels or TikTok — with the video never leaving
+the phone.
+
+This repository is being built in phases, each approved before the next starts.
+
+## Phase status
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1 | STT benchmark harness + provider recommendation | **Built, awaiting approval** |
+| 2 | Theme, motion tokens, navigation shell with sample data | Not started |
+| 3 | Import, preview, timeline editor | Not started |
+| 4 | Caption renderer + export | Not started |
+| 5 | Transcription and translation backend | Not started |
+| 6 | Credits and payments | Not started |
+| 7 | Unique features, polish, performance | Not started |
+
+## Phase 1 — what exists
+
+A dependency-free Python harness (`benchmark/`) that scores speech-to-text
+candidates per language on word error rate, timestamp accuracy and cost, and
+produces a gated per-language recommendation.
+
+```bash
+cd benchmark
+python3 -m qalbench smoke --out .qalbench/smoke   # offline end-to-end
+PYTHONPATH=. python3 -m pytest -q                 # 53 tests
+```
+
+What it does:
+
+* **Script-aware normalization** for Ge'ez and Latin scripts: Ethiopic wordspace,
+  punctuation and digits; Amharic homophone folding in a *relaxed* metric only;
+  Tigrinya never folded; Oromo/Somali apostrophes preserved.
+* **One alignment behind every metric**, so WER, CER, confidence and timestamp
+  numbers cannot disagree about which word matched which.
+* **Timestamp accuracy** that the editor actually needs: boundary F1 at a
+  tolerance, start/end MAE and p95, plus speech-time coverage for
+  segment-level references (labelled as weaker evidence).
+* **Cost per minute and per 1k correctly transcribed words**, from dated price
+  cards, with credit math (1 credit = 1 started minute).
+* **Provider adapters** for Google Cloud STT v2, Azure Speech, Deepgram,
+  OpenAI and AssemblyAI, plus an offline `dryrun` provider. Each adapter
+  declares documented language codes; unsupported languages are skipped with a
+  reason instead of being sent a guessed locale.
+* **Resumable, auditable runs**: one JSON record per (provider, model, clip),
+  written before the next request starts.
+* **A recommendation that can say no**: gates on clip count, audio minutes,
+  word-level timestamps, known price, cost and WER. If nothing passes, the
+  output says *insufficient evidence* and names the fallback.
+
+What it does **not** do yet:
+
+* It has not been executed against live provider accounts (no keys in this
+  environment, and no egress to provider APIs).
+* It contains no real creator footage. See
+  [docs/benchmark/DATA_PLAN.md](docs/benchmark/DATA_PLAN.md).
+* It does not benchmark translation (phase 5).
+
+Key desk-research finding, recorded in
+[docs/benchmark/PROVIDER_LANDSCAPE.md](docs/benchmark/PROVIDER_LANDSCAPE.md):
+**no major provider documents Tigrinya**, and Afaan Oromo has exactly one
+documented candidate. That is a launch risk to resolve before phase 2.
+
+## Proposed architecture
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — module structure, the single
+caption renderer that keeps preview and export identical, offline-first data
+flow, server-side credit ledger, and the open questions that need a decision.
+
+## Repository layout
+
+```
+benchmark/     phase-1 harness (Python, stdlib only) + tests + policy
+docs/          architecture, data plan, provider landscape
+```

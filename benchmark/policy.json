@@ -1,0 +1,21 @@
+{
+  "weights": {
+    "wer": 0.5,
+    "boundary_f1": 0.3,
+    "cost": 0.2
+  },
+  "gates": {
+    "min_clips": 10,
+    "min_audio_minutes": 5.0,
+    "require_word_timestamps": true,
+    "max_cost_per_minute_usd": 0.05,
+    "max_wer": 0.6,
+    "require_known_price": true
+  },
+  "boundary_tolerance_ms": 300.0,
+  "notes": [
+    "Weights and gates are product decisions, not measurements. Change them deliberately and record why.",
+    "min_clips/min_audio_minutes exist so a provider cannot win on three lucky clips.",
+    "require_word_timestamps is non-negotiable while the editor timeline depends on word boundaries."
+  ]
+}
