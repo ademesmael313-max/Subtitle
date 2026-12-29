@@ -17,7 +17,14 @@ data class Caption(
     val confidence: Float,
     val translation: String? = null,
     val flags: Set<CaptionFlag> = emptySet(),
+    val projectId: String = "",
+    val index: Int = 0,
+    /** Word-level timings; the snapping grid. Empty until transcription runs. */
+    val words: List<Word> = emptyList(),
+    val updatedAtEpochMs: Long = 0L,
 ) {
+    val hasWords: Boolean get() = words.isNotEmpty()
+
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(0)
 
     /** Characters per second, the number the "too fast to read" warning uses. */

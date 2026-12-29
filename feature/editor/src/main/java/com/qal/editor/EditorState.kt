@@ -1,20 +1,22 @@
 package com.qal.editor
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.toMutableStateList
 import com.qal.model.Caption
+import com.qal.model.CaptionWarning
 import com.qal.model.EditorTool
+import com.qal.model.FakeTranscriber
 import com.qal.model.Project
+import com.qal.model.SampleData
+import com.qal.model.Waveform
+
+/** Where autosave is, for the small "Saved" indicator. */
+enum class AutosaveState { Idle, Saving, Saved, Error }
 
 /**
- * Editor UI state.
+ * The whole editor screen as one immutable value.
  *
- * Phase 2 keeps this in a plain state holder: there is no repository yet, so a
- * ViewModel would only be ceremony. The shape is the one a ViewModel will own in
- * phase 3 (immutable state out, events in), which is why the events are already
- * explicit methods.
+ * The ViewModel emits this; the composables only render it and send events back.
+ * Nothing in the UI mutates captions directly, which is what makes the split/merge
+ * animations safe: they are driven by the document, not by gesture callbacks.
  */
 data class EditorUiState(
     val project: Project,
@@ -25,62 +27,61 @@ data class EditorUiState(
     val leftHanded: Boolean = false,
     val isPlaying: Boolean = false,
     val playbackPositionMs: Long = 0L,
+    val isScrubbing: Boolean = false,
+    val pixelsPerSecond: Float = 40f,
+    val waveform: Waveform? = null,
+    val isWaveformLoading: Boolean = false,
+    val waveformError: String? = null,
+    val warnings: List<CaptionWarning> = emptyList(),
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    val tapRetimeMode: Boolean = false,
+    val loopCaptionId: String? = null,
+    val safeZoneVisible: Boolean = false,
+    val autosave: AutosaveState = AutosaveState.Idle,
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null,
 ) {
     val activeCaption: Caption? get() = captions.firstOrNull { it.id == activeCaptionId }
 
     /** Half detent at 0, full detent at 1. */
     val sheetProgressFraction: Float get() = sheetProgress.coerceIn(0f, 1f)
-}
 
-class EditorStateHolder(initial: EditorUiState) {
+    val zoomFraction: Float
+        get() {
+            val range = MAX_PIXELS_PER_SECOND - MIN_PIXELS_PER_SECOND
+            return if (range <= 0f) 0f else ((pixelsPerSecond - MIN_PIXELS_PER_SECOND) / range).coerceIn(0f, 1f)
+        }
 
-    var state by mutableStateOf(initial)
-        private set
+    val visibleWindowMs: Long
+        get() = if (pixelsPerSecond <= 0f) project.durationMs else project.durationMs
 
-    fun openTool(tool: EditorTool) {
-        state = state.copy(openTool = tool, sheetProgress = 0f)
-    }
+    fun captionAt(ms: Long): Caption? =
+        captions.firstOrNull { it.startMs <= ms && ms < it.endMs }
+            ?: captions.minByOrNull { kotlin.math.abs(it.startMs - ms) }
 
-    fun closeSheet() {
-        state = state.copy(openTool = null, sheetProgress = 0f)
-    }
+    val loopCaption: Caption? get() = captions.firstOrNull { it.id == loopCaptionId }
 
-    fun dragSheet(fraction: Float) {
-        state = state.copy(sheetProgress = fraction.coerceIn(0f, 1f))
-    }
-
-    fun settleSheet() {
-        val settled = if (state.sheetProgress > 0.5f) 1f else 0f
-        state = state.copy(sheetProgress = settled)
-    }
-
-    fun selectCaption(id: String) {
-        state = state.copy(activeCaptionId = id)
-    }
-
-    fun togglePlayback() {
-        state = state.copy(isPlaying = !state.isPlaying)
-    }
-
-    fun seek(positionMs: Long) {
-        state = state.copy(playbackPositionMs = positionMs.coerceIn(0, state.project.durationMs))
-    }
-
-    fun toggleLeftHanded() {
-        state = state.copy(leftHanded = !state.leftHanded)
-    }
-
-    fun updateCaptionText(id: String, text: String) {
-        val updated = state.captions.map { if (it.id == id) it.copy(text = text) else it }
-        state = state.copy(captions = updated)
+    companion object {
+        const val MIN_PIXELS_PER_SECOND = 8f
+        const val MAX_PIXELS_PER_SECOND = 400f
     }
 }
 
-/** Sample state for previews and for the shell before import exists. */
-fun sampleEditorState(): EditorUiState = EditorUiState(
-    project = com.qal.model.SampleData.project("p-market-am"),
-    captions = com.qal.model.SampleData.captions,
-)
-
-/** Convenience for tests and previews that need a mutable list. */
-fun List<Caption>.asStateList() = toMutableStateList()
+/** Sample state for previews: sample captions with word timings attached. */
+fun sampleEditorState(): EditorUiState {
+    val project = SampleData.project("p-market-am")
+    val words = FakeTranscriber(maxCharsPerCaption = 40).transcribe(
+        text = SampleData.captions.joinToString(" ") { it.text },
+        projectId = project.id,
+        durationMs = project.durationMs,
+        language = project.language,
+    )
+    return EditorUiState(
+        project = project,
+        captions = SampleData.captions.zip(words).map { (caption, generated) ->
+            caption.copy(projectId = project.id, words = generated.words)
+        },
+        pixelsPerSecond = 40f,
+    )
+}

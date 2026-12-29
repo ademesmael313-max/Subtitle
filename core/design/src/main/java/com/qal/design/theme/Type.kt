@@ -49,8 +49,10 @@ data class QalType(
     val labelLarge: TextStyle,
     val labelSmall: TextStyle,
     val caption: TextStyle,
+    val captionLarge: TextStyle,
     val ethiopicBody: TextStyle,
     val ethiopicTitle: TextStyle,
+    val ethiopicCaption: TextStyle,
 )
 
 val QalTypeScale = QalType(
@@ -118,6 +120,14 @@ val QalTypeScale = QalType(
         fontSize = 11.sp,
         lineHeight = 15.sp,
     ),
+    // Burned-in caption text: large enough to read on a phone, tight enough to
+    // fit two lines inside the Reels safe area.
+    captionLarge = TextStyle(
+        fontFamily = QalFontFamily.Latin,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 28.sp,
+    ),
     ethiopicBody = TextStyle(
         fontFamily = QalFontFamily.Ethiopic,
         fontWeight = FontWeight.Normal,
@@ -128,6 +138,15 @@ val QalTypeScale = QalType(
     ethiopicTitle = TextStyle(
         fontFamily = QalFontFamily.Ethiopic,
         fontWeight = FontWeight.Medium,
+        fontSize = 20.sp,
+        lineHeight = 32.sp,
+        lineHeightStyle = EthiopicLineHeightStyle,
+    ),
+    // 1.6 line height for Ge'ez caption text: the wordspace and the descenders of
+    // ሰ/ረ/ተ need the extra room, and the renderer reuses this exact style.
+    ethiopicCaption = TextStyle(
+        fontFamily = QalFontFamily.Ethiopic,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 32.sp,
         lineHeightStyle = EthiopicLineHeightStyle,

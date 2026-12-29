@@ -1,0 +1,78 @@
+package com.qal.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ProjectDao {
+    @Query("SELECT * FROM projects ORDER BY updatedAtEpochMs DESC")
+    fun observeAll(): Flow<List<ProjectEntity>>
+
+    @Query("SELECT * FROM projects ORDER BY updatedAtEpochMs DESC")
+    suspend fun all(): List<ProjectEntity>
+
+    @Query("SELECT * FROM projects WHERE id = :id")
+    suspend fun byId(id: String): ProjectEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(project: ProjectEntity)
+
+    @Query("UPDATE projects SET captionCount = :count, updatedAtEpochMs = :updatedAt WHERE id = :id")
+    suspend fun updateCaptionCount(id: String, count: Int, updatedAt: Long)
+
+    @Query("DELETE FROM projects WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM captions WHERE projectId = :projectId")
+    suspend fun deleteCaptions(projectId: String)
+
+    @Query("DELETE FROM words WHERE projectId = :projectId")
+    suspend fun deleteWords(projectId: String)
+}
+
+@Dao
+interface CaptionDao {
+    @Query("SELECT * FROM captions WHERE projectId = :projectId ORDER BY startMs, endMs, id")
+    fun observeForProject(projectId: String): Flow<List<CaptionEntity>>
+
+    @Query("SELECT * FROM captions WHERE projectId = :projectId ORDER BY startMs, endMs, id")
+    suspend fun forProject(projectId: String): List<CaptionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(captions: List<CaptionEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWords(words: List<WordEntity>)
+
+    /** Captions and words are replaced together so a half-saved edit is impossible. */
+    @Transaction
+    suspend fun replaceAll(
+        projectId: String,
+        captions: List<CaptionEntity>,
+        words: List<WordEntity>,
+    ) {
+        deleteCaptions(projectId)
+        deleteWords(projectId)
+        insertAll(captions)
+        insertWords(words)
+    }
+
+    @Query("SELECT * FROM words WHERE projectId = :projectId ORDER BY startMs")
+    suspend fun wordsForProject(projectId: String): List<WordEntity>
+
+    @Query("SELECT * FROM words WHERE projectId = :projectId ORDER BY startMs")
+    fun observeWords(projectId: String): Flow<List<WordEntity>>
+}
+
+@Dao
+interface EditorStateDao {
+    @Query("SELECT * FROM editor_state WHERE projectId = :projectId")
+    suspend fun byProject(projectId: String): EditorStateEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(state: EditorStateEntity)
+}

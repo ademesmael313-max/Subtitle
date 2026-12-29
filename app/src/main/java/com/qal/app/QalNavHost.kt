@@ -4,20 +4,21 @@ package com.qal.app
 
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -27,11 +28,12 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import com.qal.design.theme.QalTheme
 import com.qal.editor.EditorScreen
-import com.qal.editor.EditorStateHolder
-import com.qal.editor.sampleEditorState
-import com.qal.model.SampleData
+import com.qal.editor.EditorViewModel
+import com.qal.imports.ImportScreen
+import com.qal.imports.ImportViewModel
+import com.qal.model.LanguageTag
 import com.qal.projects.ProjectsScreen
-import com.qal.projects.ProjectsUiState
+import com.qal.projects.ProjectsViewModel
 import kotlinx.serialization.Serializable
 
 // --- Type-safe routes -------------------------------------------------------
@@ -54,16 +56,26 @@ data class RouteExport(val exportId: String)
 // --- App shell --------------------------------------------------------------
 
 @Composable
-fun QalApp() {
+fun QalApp(
+    sharedClipReceived: Boolean = false,
+    onSharedClipConsumed: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+
+    // A clip shared into Qal opens the import screen, once.
+    LaunchedEffect(sharedClipReceived) {
+        if (sharedClipReceived) {
+            onSharedClipConsumed()
+            navController.navigate(RouteCreate)
+        }
+    }
 
     val showBottomBar = currentRoute == RouteProjects::class.qualifiedName ||
         currentRoute == RouteCreate::class.qualifiedName ||
         currentRoute == RouteMe::class.qualifiedName
 
-    // The bar slides away when the editor opens; it never just disappears.
     val barOffset by animateFloatAsState(
         targetValue = if (showBottomBar) 0f else 1f,
         animationSpec = QalTheme.motion.standard(240),
@@ -78,18 +90,31 @@ fun QalApp() {
                 modifier = Modifier.fillMaxSize(),
             ) {
                 composable<RouteProjects> {
+                    val viewModel: ProjectsViewModel = hiltViewModel()
+                    val state by viewModel.uiState.collectAsStateWithLifecycle()
                     ProjectsScreen(
-                        state = ProjectsUiState(projects = SampleData.projects),
-                        onOpenProject = { id ->
-                            navController.navigate(RouteEditor(projectId = id))
-                        },
+                        state = state,
+                        onOpenProject = { id -> navController.navigate(RouteEditor(projectId = id)) },
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@composable,
                     )
                 }
 
                 composable<RouteCreate> {
-                    CreateMorphSheet(onDismiss = { navController.popBackStack() })
+                    val viewModel: ImportViewModel = hiltViewModel()
+                    val state by viewModel.state.collectAsStateWithLifecycle()
+                    var language by androidx.compose.runtime.rememberSaveable {
+                        androidx.compose.runtime.mutableStateOf(LanguageTag.ENGLISH)
+                    }
+                    ImportScreen(
+                        state = state,
+                        language = language,
+                        onLanguageChange = { language = it },
+                        onClipPicked = { uri -> viewModel.importFromPicker(uri, language) },
+                        onOpenProject = { id -> navController.navigate(RouteEditor(projectId = id)) },
+                        onRetry = { viewModel.reset() },
+                        onDismiss = { navController.popBackStack() },
+                    )
                 }
 
                 composable<RouteMe> {
@@ -103,25 +128,13 @@ fun QalApp() {
                     deepLinks = listOf(navDeepLink<RouteEditor>(basePath = "qal://project/{projectId}")),
                 ) { entry ->
                     val route = entry.toRoute<RouteEditor>()
-                    val holder = remember(route.projectId) {
-                        EditorStateHolder(
-                            sampleEditorState().copy(project = SampleData.project(route.projectId)),
-                        )
-                    }
+                    val viewModel: EditorViewModel = hiltViewModel()
+                    val state by viewModel.state.collectAsStateWithLifecycle()
                     EditorScreen(
-                        state = holder.state,
+                        state = state,
+                        player = viewModel.playerController,
+                        onEvent = viewModel::onEvent,
                         onBack = { navController.popBackStack() },
-                        onToolSelected = { tool -> holder.openTool(tool) },
-                        onCloseSheet = { holder.closeSheet() },
-                        onSheetDrag = { fraction -> holder.dragSheet(fraction) },
-                        onSheetSettle = { holder.settleSheet() },
-                        onSelectCaption = { id -> holder.selectCaption(id) },
-                        onToggleLeftHanded = { holder.toggleLeftHanded() },
-                        onCaptionTextChange = { text ->
-                            holder.state.activeCaptionId?.let { activeId ->
-                                holder.updateCaptionText(activeId, text)
-                            }
-                        },
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@composable,
                     )

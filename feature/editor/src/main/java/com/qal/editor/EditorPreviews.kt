@@ -12,21 +12,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.qal.design.theme.QalTheme
 import com.qal.model.EditorTool
 
-@Preview(name = "Editor — dark, sheet closed", showBackground = true, widthDp = 412, heightDp = 892)
+@Preview(name = "Editor — dark, no player", showBackground = true, widthDp = 412, heightDp = 892)
 @Composable
 private fun EditorDarkPreview() {
     QalTheme(darkTheme = true, editor = true) {
         PreviewHost { animated ->
             EditorScreen(
                 state = sampleEditorState(),
+                player = null,
+                onEvent = {},
                 onBack = {},
-                onToolSelected = {},
-                onCloseSheet = {},
-                onSheetDrag = {},
-                onSheetSettle = {},
-                onSelectCaption = {},
-                onToggleLeftHanded = {},
-                onCaptionTextChange = {},
                 sharedTransitionScope = this,
                 animatedVisibilityScope = animated,
             )
@@ -40,15 +35,10 @@ private fun EditorSheetPreview() {
     QalTheme(darkTheme = true, editor = true) {
         PreviewHost { animated ->
             EditorScreen(
-                state = sampleEditorState().copy(openTool = EditorTool.STYLE, sheetProgress = 0f),
+                state = sampleEditorState().copy(openTool = EditorTool.STYLE),
+                player = null,
+                onEvent = {},
                 onBack = {},
-                onToolSelected = {},
-                onCloseSheet = {},
-                onSheetDrag = {},
-                onSheetSettle = {},
-                onSelectCaption = {},
-                onToggleLeftHanded = {},
-                onCaptionTextChange = {},
                 sharedTransitionScope = this,
                 animatedVisibilityScope = animated,
             )
@@ -62,15 +52,10 @@ private fun EditorLeftHandedPreview() {
     QalTheme(darkTheme = true, editor = true) {
         PreviewHost { animated ->
             EditorScreen(
-                state = sampleEditorState().copy(leftHanded = true, activeCaptionId = "c2"),
+                state = sampleEditorState().copy(leftHanded = true, activeCaptionId = "c2", safeZoneVisible = true),
+                player = null,
+                onEvent = {},
                 onBack = {},
-                onToolSelected = {},
-                onCloseSheet = {},
-                onSheetDrag = {},
-                onSheetSettle = {},
-                onSelectCaption = {},
-                onToggleLeftHanded = {},
-                onCaptionTextChange = {},
                 sharedTransitionScope = this,
                 animatedVisibilityScope = animated,
             )

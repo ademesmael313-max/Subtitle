@@ -1,12 +1,14 @@
 package com.qal.app
 
 import android.app.Application
+import dagger.hilt.android.HiltAndroidApp
 
 /**
  * Application entry point.
  *
- * Hilt is intentionally not wired yet: phase 2 has no repositories, no database
- * and no network layer, so there is nothing to inject. It lands with the data
- * layer in phase 3, together with the KSP plugin and its version alignment.
+ * Hilt owns the database, repositories, settings and the player factory. The
+ * waveform extractor and the fake transcriber are constructor-injected so they
+ * can be swapped for real implementations in phase 5 without touching the editor.
  */
+@HiltAndroidApp
 class QalApplication : Application()

@@ -25,5 +25,8 @@ rootProject.name = "Qal"
 include(":app")
 include(":core:design")
 include(":core:model")
+include(":core:data")
+include(":core:media")
+include(":feature:import")
 include(":feature:projects")
 include(":feature:editor")
