@@ -27,6 +27,10 @@ data class QalColors(
     val outlineVariant: Color,
     val scrim: Color,
     val isEditor: Boolean,
+    /** Overlap / reading-speed warnings in the timeline. */
+    val warning: Color = Color(0xFFE5484D),
+    /** The playhead line. */
+    val playhead: Color = Color(0xFFFF6B3D),
 )
 
 private object Warm {

@@ -45,7 +45,7 @@ import com.qal.model.EditorTool
 fun ToolSheetContent(
     tool: EditorTool,
     state: EditorUiState,
-    onCaptionTextChange: (String) -> Unit,
+    onEvent: (EditorEvent) -> Unit,
 ) {
     val colors = QalTheme.colors
     val type = QalTheme.type
@@ -64,7 +64,7 @@ fun ToolSheetContent(
         Spacer(Modifier.height(QalTheme.spacing.sm))
 
         when (tool) {
-            EditorTool.TEXT -> TextTool(state, onCaptionTextChange)
+            EditorTool.TEXT -> TextTool(state, onEvent)
             EditorTool.TIMING -> TimingTool(state)
             EditorTool.STYLE -> StyleTool()
             EditorTool.TRANSLATE -> TranslateTool(state)
@@ -74,7 +74,7 @@ fun ToolSheetContent(
 }
 
 @Composable
-private fun TextTool(state: EditorUiState, onCaptionTextChange: (String) -> Unit) {
+private fun TextTool(state: EditorUiState, onEvent: (EditorEvent) -> Unit) {
     val caption = state.activeCaption
     if (caption == null) {
         Note("Select a caption in the timeline to edit it.")
@@ -82,7 +82,7 @@ private fun TextTool(state: EditorUiState, onCaptionTextChange: (String) -> Unit
     }
     OutlinedTextField(
         value = caption.text,
-        onValueChange = onCaptionTextChange,
+        onValueChange = { text -> onEvent(EditorEvent.EditText(caption.id, text)) },
         modifier = Modifier.fillMaxWidth(),
         textStyle = QalTheme.type.ethiopicBody.copy(color = QalTheme.colors.onSurface),
         label = { Text("Caption text") },
@@ -103,18 +103,32 @@ private fun TimingTool(state: EditorUiState) {
     var end by remember(caption.id) { mutableFloatStateOf(1f) }
 
     Text("Start ${caption.startMs / 1000.0} s", style = QalTheme.type.bodySmall, color = QalTheme.colors.onSurfaceVariant)
-    Slider(value = start, onValueChange = { start = it }, valueRange = 0f..1f)
-    Text("End ${(caption.endMs) / 1000.0} s", style = QalTheme.type.bodySmall, color = QalTheme.colors.onSurfaceVariant)
-    Slider(value = end, onValueChange = { end = it }, valueRange = 0f..1f)
+    Slider(
+        value = start,
+        onValueChange = { start = it },
+        onValueChangeFinished = {
+            onEvent(EditorEvent.MoveStart(caption.id, caption.startMs + ((start - 0.5f) * caption.durationMs).toLong()))
+        },
+        valueRange = 0f..1f,
+    )
+    Text("End ${caption.endMs / 1000.0} s", style = QalTheme.type.bodySmall, color = QalTheme.colors.onSurfaceVariant)
+    Slider(
+        value = end,
+        onValueChange = { end = it },
+        onValueChangeFinished = {
+            onEvent(EditorEvent.MoveEnd(caption.id, caption.endMs + ((end - 0.5f) * caption.durationMs).toLong()))
+        },
+        valueRange = 0f..1f,
+    )
 
     Spacer(Modifier.height(QalTheme.spacing.md))
     Row(horizontalArrangement = Arrangement.spacedBy(QalTheme.spacing.sm)) {
-        SmallButton(icon = Icons.Default.PlayArrow, label = "Tap to retime")
-        SmallButton(label = "Split")
-        SmallButton(label = "Merge")
+        SmallButton(icon = Icons.Default.PlayArrow, label = "Tap to retime") { onEvent(EditorEvent.ToggleTapRetime) }
+        SmallButton(label = "Split") { onEvent(EditorEvent.Split(caption.id, null)) }
+        SmallButton(label = "Merge") { onEvent(EditorEvent.Merge(caption.id)) }
     }
     Spacer(Modifier.height(QalTheme.spacing.sm))
-    Note("Handles snap to word boundaries with a light haptic tick. Phase 3 wires the audio.")
+    Note("Handles snap to word boundaries with a light haptic tick.")
 }
 
 @Composable
@@ -152,7 +166,7 @@ private fun StyleTool() {
         }
     }
     Spacer(Modifier.height(QalTheme.spacing.md))
-    Note("One renderer drives preview and export, so the preset you pick here is the one that ships.")
+    Note("One renderer drives preview and export, so the preset you pick here is the one that ships. Presets arrive in phase 4.")
 }
 
 @Composable
@@ -231,12 +245,16 @@ private fun Pane(title: String, body: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SmallButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+private fun SmallButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onClick: () -> Unit = {},
+) {
     Box(
         modifier = Modifier
             .clip(QalTheme.shapes.pill)
             .background(QalTheme.colors.surfaceVariant)
-            .clickable { }
+            .clickable(onClick = onClick)
             .padding(horizontal = QalTheme.spacing.md, vertical = QalTheme.spacing.sm),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QalTheme.spacing.xs)) {

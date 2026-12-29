@@ -15,6 +15,13 @@ enum class LanguageTag(
 }
 
 /**
+ * Where a project is in its life. A project row is created *before* validation
+ * finishes, so the grid can show "Importing…" instead of making the creator wait
+ * on a spinner with no way back.
+ */
+enum class ProjectStatus { IMPORTING, READY, FAILED }
+
+/**
  * A short vertical clip the creator is captioning.
  *
  * [accentHue] drives the placeholder thumbnail until real frames exist; it keeps
@@ -30,7 +37,21 @@ data class Project(
     val accentHue: Float,
     val updatedAtEpochMs: Long,
     val captionCount: Int,
+    val status: ProjectStatus = ProjectStatus.READY,
+    /** The content URI the clip came from, kept for provenance only. */
+    val sourceUri: String? = null,
+    /** Where the copy lives inside app storage. This is what playback opens. */
+    val sourcePath: String? = null,
+    val mimeType: String? = null,
+    val rotationDegrees: Int = 0,
+    val hasAudioTrack: Boolean = true,
+    /** Set when [status] is [ProjectStatus.FAILED]; human-readable, never a code. */
+    val importError: String? = null,
 ) {
+    val isImporting: Boolean get() = status == ProjectStatus.IMPORTING
+
+    val hasFailed: Boolean get() = status == ProjectStatus.FAILED
+
     val durationLabel: String
         get() {
             val totalSeconds = durationMs / 1000

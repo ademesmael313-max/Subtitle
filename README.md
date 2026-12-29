@@ -12,8 +12,8 @@ This repository is being built in phases, each approved before the next starts.
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | STT benchmark harness + provider recommendation | **Built, merged** |
-| 2 | Theme, motion tokens, navigation shell with sample data | **Written, not compiled** |
-| 3 | Import, preview, timeline editor | Not started |
+| 2 | Theme, motion tokens, navigation shell with sample data | **Merged, not compiled** |
+| 3 | Import, preview, timeline editor | **Written, not compiled** |
 | 4 | Caption renderer + export | Not started |
 | 5 | Transcription and translation backend | Not started |
 | 6 | Credits and payments | Not started |
