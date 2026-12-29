@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Qal</string>
+    <string name="tab_projects">Projects</string>
+    <string name="tab_create">Create</string>
+    <string name="tab_me">Me</string>
+    <string name="create_title">New clip</string>
+    <string name="create_hint">Import a clip from your gallery, or share one into Qal.</string>
+    <string name="create_gallery">Choose from gallery</string>
+    <string name="create_share">Paste a shared clip</string>
+    <string name="me_title">Me</string>
+    <string name="me_credits">Credits</string>
+    <string name="me_plan">Plan</string>
+    <string name="me_brand_kit">Brand kit</string>
+    <string name="me_settings">Settings</string>
+    <string name="me_left_handed">Left-handed timeline</string>
+    <string name="editor_back">Back to projects</string>
+    <string name="export_title">Export ready</string>
+    <string name="export_open">Open in gallery</string>
+    <string name="export_share">Share</string>
+</resources>

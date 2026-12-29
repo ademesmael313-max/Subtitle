@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- A caption bar with a play mark: the app's whole job in one glyph. -->
+    <path
+        android:fillColor="#FFFF6B3D"
+        android:pathData="M54,30m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M48,22l14,8l-14,8z" />
+    <path
+        android:fillColor="#FFFF6B3D"
+        android:pathData="M30,66h48v6a6,6 0,0 1,-6 6H36a6,6 0,0 1,-6 -6z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M38,70h32v4H38z" />
+    <path
+        android:fillColor="#FFFFFFFFFF"
+        android:fillAlpha="0.55"
+        android:pathData="M46,78h16v4H46z" />
+</vector>
