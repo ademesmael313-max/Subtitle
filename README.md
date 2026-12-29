@@ -66,8 +66,21 @@ What it does **not** do yet:
   [docs/benchmark/DATA_PLAN.md](docs/benchmark/DATA_PLAN.md).
 * It does not benchmark translation (phase 5).
 
-Key desk-research findings, recorded in
-[docs/benchmark/PROVIDER_LANDSCAPE.md](docs/benchmark/PROVIDER_LANDSCAPE.md):
+Phase-1 deliverables:
+
+* [docs/benchmark/PROVIDER_DOCS.md](docs/benchmark/PROVIDER_DOCS.md) —
+  documentation check for Addis Scribe, ElevenLabs Scribe and Google Chirp
+  (languages, timestamps, confidence, punctuation, limits, price, retention),
+  with unverifiable items marked.
+* [docs/benchmark/RECOMMENDATION.md](docs/benchmark/RECOMMENDATION.md) —
+  provisional pick per language, labelled provisional until real clips are
+  scored.
+* [docs/benchmark/DESIGN_RISKS.md](docs/benchmark/DESIGN_RISKS.md) — design
+  risks found in the providers' documented behaviour.
+* [docs/benchmark/DATA_PLAN.md](docs/benchmark/DATA_PLAN.md) — data sources,
+  licences, annotation protocol, privacy.
+
+Key findings:
 
 * **Tigrinya has exactly one documented candidate** — Addis AI Scribe — and its
   HTTP contract is unverified.

@@ -85,9 +85,25 @@ def cmd_validate(args: argparse.Namespace) -> int:
     return 0
 
 
+# Presets keep the phase-1 candidate set explicit instead of relying on whoever
+# remembers which providers were in scope.
+CANDIDATE_PRESETS = {
+    "phase1": ["addis", "elevenlabs", "google"],
+    "all": None,  # every registered provider
+}
+
+
 def cmd_run(args: argparse.Namespace) -> int:
+    providers = _split(args.providers) if args.providers else []
+    if args.candidates:
+        preset = CANDIDATE_PRESETS.get(args.candidates)
+        if preset is None:
+            raise SystemExit(f"unknown candidate preset {args.candidates!r}; known: {', '.join(CANDIDATE_PRESETS)}")
+        providers = list(preset)
+    if not providers:
+        raise SystemExit("provide --providers or --candidates")
     options = RunOptions(
-        providers=_split(args.providers),
+        providers=providers,
         models=_parse_models(args.models),
         split=args.split,
         force=args.force,
@@ -234,7 +250,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("run", help="run (or resume) the benchmark")
     p.add_argument("--manifest", required=True)
     p.add_argument("--out", default="results")
-    p.add_argument("--providers", required=True, help="comma separated, e.g. google,deepgram")
+    p.add_argument("--providers", help="comma separated, e.g. addis,elevenlabs,google")
+    p.add_argument("--candidates", help="preset: phase1 (addis,elevenlabs,google) or all")
     p.add_argument("--models", action="append", help="provider=model override, repeatable")
     p.add_argument("--split", default="dev", choices=["dev", "test", "all"])
     p.add_argument("--languages", help="comma separated language filter")

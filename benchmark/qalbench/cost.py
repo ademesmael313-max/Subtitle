@@ -72,20 +72,28 @@ PRICE_CARDS: dict[tuple[str, str], PriceCard] = {
     ("google", "chirp_2"): PriceCard(
         provider="google",
         model="chirp_2",
-        usd_per_audio_minute=0.016,
+        # Privacy-safe default: the documented rate without the data-logging opt-in.
+        usd_per_audio_minute=0.024,
         billing_unit="second",
         source_url="https://cloud.google.com/speech-to-text/pricing",
         checked_on="2026-12-29",
-        notes="Data-agent/standard tier varies; confirm the chirp_2 tier for the region used.",
+        notes=(
+            "Documented standard rate is $0.016/min with the data-logging opt-in and "
+            "$0.024/min without it; the no-logging rate is used here because the product "
+            "does not opt in. First 60 minutes/month are free. Confirm the chirp_2 tier."
+        ),
     ),
     ("google", "chirp_3"): PriceCard(
         provider="google",
         model="chirp_3",
-        usd_per_audio_minute=0.016,
+        usd_per_audio_minute=0.024,
         billing_unit="second",
         source_url="https://cloud.google.com/speech-to-text/pricing",
         checked_on="2026-12-29",
-        notes="Confirm the chirp_3 tier and regional endpoint before running.",
+        notes=(
+            "Same no-logging rate as chirp_2; the exact chirp_3 tier was not confirmed "
+            "from the pricing page, so treat this as a placeholder to verify."
+        ),
     ),
     ("deepgram", "nova-3"): PriceCard(
         provider="deepgram",

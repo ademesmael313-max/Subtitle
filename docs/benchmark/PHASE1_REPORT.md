@@ -65,6 +65,15 @@ Date: 2026-12-29. Status: **built, awaiting approval**.
 * A language without enough licensed, word-timestamped clips is reported as
   insufficient evidence rather than assigned a default.
 
+## Companion documents
+
+* [PROVIDER_DOCS.md](PROVIDER_DOCS.md) — documentation check for the three
+  candidates (languages, timestamps, confidence, punctuation, limits, price,
+  retention), with unverifiable items marked.
+* [RECOMMENDATION.md](RECOMMENDATION.md) — provisional pick per language,
+  explicitly labelled provisional.
+* [DESIGN_RISKS.md](DESIGN_RISKS.md) — design risks from documented behaviour.
+
 ## Product consequences recorded for the editor
 
 | Behaviour | Consequence |
