@@ -54,6 +54,10 @@ LANGUAGES: dict[str, LanguageSpec] = {
             "openai": "am",
             # AssemblyAI Universal-2 lists Amharic, in its >50% WER accuracy band.
             "assemblyai": "am",
+            # Addis AI Scribe: vendor documents Amharic as its default language.
+            "addis": "am",
+            # ElevenLabs Scribe v2/v3 lists Amharic (amh).
+            "elevenlabs": "amh",
         },
         notes="Ge'ez script; wordspace ፡ separates words; numerals often Ethiopic.",
     ),
@@ -71,6 +75,8 @@ LANGUAGES: dict[str, LanguageSpec] = {
             "deepgram": None,
             "openai": None,
             "assemblyai": None,
+            "addis": "om",
+            "elevenlabs": None,
         },
         notes="Latin script with apostrophe ejectives; do not strip intraword '.'.",
     ),
@@ -88,6 +94,8 @@ LANGUAGES: dict[str, LanguageSpec] = {
             "deepgram": None,
             "openai": None,
             "assemblyai": None,
+            "addis": "ti",
+            "elevenlabs": None,
         },
         notes="Ge'ez script; homophone glyphs are distinct phonemes, never fold.",
     ),
@@ -105,6 +113,9 @@ LANGUAGES: dict[str, LanguageSpec] = {
             "deepgram": None,
             "openai": "so",
             "assemblyai": "so",
+            "addis": None,
+            # ElevenLabs Scribe v2/v3 lists Somali (som).
+            "elevenlabs": "som",
         },
         notes="Latin script; Latin-script English borrowings are common.",
     ),
@@ -122,6 +133,8 @@ LANGUAGES: dict[str, LanguageSpec] = {
             "deepgram": "en",
             "openai": "en",
             "assemblyai": "en",
+            "addis": "en",
+            "elevenlabs": "eng",
         },
         notes="Control language: anchors cross-provider comparability.",
     ),

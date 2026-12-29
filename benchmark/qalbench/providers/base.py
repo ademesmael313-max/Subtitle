@@ -37,6 +37,8 @@ class ProviderResult:
     billed_seconds: float | None = None
     cost_usd: float | None = None
     language_code: str | None = None
+    capabilities: dict[str, bool] = field(default_factory=dict)
+    notes: list[str] = field(default_factory=list)
     raw: dict = field(default_factory=dict)
 
     @property
@@ -57,6 +59,8 @@ class ProviderResult:
             "latency_ms": self.latency_ms,
             "billed_seconds": self.billed_seconds,
             "cost_usd": self.cost_usd,
+            "capabilities": self.capabilities,
+            "notes": self.notes,
         }
 
 
@@ -65,6 +69,14 @@ class SttProvider(ABC):
     model: str = ""
     #: Environment variable holding the credential, if the provider needs one.
     credential_env: str | None = None
+    #: What the product can build on.  The editor's features depend on these:
+    #: punctuation feeds smart line breaks, per-word confidence feeds the
+    #: confidence heatmap, word timestamps feed the timeline.
+    CAPABILITIES: dict[str, bool] = {
+        "punctuation": True,
+        "word_confidence": True,
+        "word_timestamps": True,
+    }
 
     def __init__(self, model: str | None = None, **options):
         if model:
@@ -85,6 +97,9 @@ class SttProvider(ABC):
         if self.credential_env and not os.environ.get(self.credential_env):
             return False, f"missing credential: set {self.credential_env}"
         return True, None
+
+    def capabilities(self) -> dict[str, bool]:
+        return dict(self.CAPABILITIES)
 
     def documented_languages(self) -> dict[str, str | None]:
         """Documented language codes, independent of whether a key is present."""

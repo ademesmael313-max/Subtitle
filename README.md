@@ -27,8 +27,9 @@ produces a gated per-language recommendation.
 
 ```bash
 cd benchmark
+pip install -r requirements.txt
 python3 -m qalbench smoke --out .qalbench/smoke   # offline end-to-end
-PYTHONPATH=. python3 -m pytest -q                 # 53 tests
+PYTHONPATH=. python3 -m pytest -q                 # 68 tests
 ```
 
 What it does:
@@ -43,10 +44,14 @@ What it does:
   segment-level references (labelled as weaker evidence).
 * **Cost per minute and per 1k correctly transcribed words**, from dated price
   cards, with credit math (1 credit = 1 started minute).
-* **Provider adapters** for Google Cloud STT v2, Azure Speech, Deepgram,
-  OpenAI and AssemblyAI, plus an offline `dryrun` provider. Each adapter
-  declares documented language codes; unsupported languages are skipped with a
-  reason instead of being sent a guessed locale.
+* **Provider adapters** for Addis AI Scribe, ElevenLabs Scribe, Google Cloud
+  STT v2, Azure Speech, Deepgram, OpenAI and AssemblyAI, plus an offline
+  `dryrun` provider. Each adapter declares documented language codes;
+  unsupported languages are skipped with a reason instead of being sent a
+  guessed locale.
+* **The product's decision rule**: lowest WER wins, a 2-point tie band broken by
+  median timing then cost, and rejection of any provider whose median timing
+  error exceeds 300 ms.
 * **Resumable, auditable runs**: one JSON record per (provider, model, clip),
   written before the next request starts.
 * **A recommendation that can say no**: gates on clip count, audio minutes,
@@ -61,10 +66,18 @@ What it does **not** do yet:
   [docs/benchmark/DATA_PLAN.md](docs/benchmark/DATA_PLAN.md).
 * It does not benchmark translation (phase 5).
 
-Key desk-research finding, recorded in
+Key desk-research findings, recorded in
 [docs/benchmark/PROVIDER_LANDSCAPE.md](docs/benchmark/PROVIDER_LANDSCAPE.md):
-**no major provider documents Tigrinya**, and Afaan Oromo has exactly one
-documented candidate. That is a launch risk to resolve before phase 2.
+
+* **Tigrinya has exactly one documented candidate** — Addis AI Scribe — and its
+  HTTP contract is unverified.
+* **Afaan Oromo has two** (Google `om-ET`, Addis `om`); Addis reports 21.1 % WER
+  on live Oromo in its own test, which makes correction UX the product.
+* **Addis returns no punctuation and no per-word confidence**, which changes
+  smart line breaks and the confidence heatmap.
+* **ElevenLabs Scribe does not document Oromo or Tigrinya.**
+
+These are launch risks to resolve before phase 2, not harness bugs.
 
 ## Proposed architecture
 
@@ -75,6 +88,6 @@ flow, server-side credit ledger, and the open questions that need a decision.
 ## Repository layout
 
 ```
-benchmark/     phase-1 harness (Python, stdlib only) + tests + policy
-docs/          architecture, data plan, provider landscape
+benchmark/     phase-1 harness (Python, stdlib only) + tests + policy + clips/
+docs/          architecture, data plan, provider landscape, phase report
 ```
