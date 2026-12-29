@@ -33,11 +33,17 @@ python3 -m qalbench manifest-from-clips --clips clips --out data/manifest.json \
     --license "Written consent 2026-12-01" --source "Creator set v1"
 
 # 2. run, score, report, recommend
-python3 -m qalbench run --manifest data/manifest.json --out results \
-    --providers addis,elevenlabs,google,deepgram,azure,openai,assemblyai --split dev
+python3 -m qalbench run --manifest data/manifest.json --out results --candidates phase1
 python3 -m qalbench report --manifest data/manifest.json --out results --with-recommendation
 python3 -m qalbench recommend --manifest data/manifest.json --out results --fail-on-insufficient
 ```
+
+`--candidates phase1` is the phase-1 candidate set (**Addis, ElevenLabs, Google
+Chirp**). The other adapters stay available as challengers with `--providers`.
+
+Every `score`/`smoke` run also writes `results/per-clip.csv` (one row per clip
+attempt) and `results/summary.csv` (one row per language/provider), alongside
+`scores.json` and `report.md`.
 
 Delete **`results/cache`** to re-query providers. Each attempt is cached as one
 JSON file (`results/cache/<provider>__<model>/<clip>.json`) before the next
@@ -62,6 +68,9 @@ If nothing passes, the harness reports **insufficient evidence** and names the
 fallback. It never silently picks the least-bad option.
 
 ## Providers
+
+The phase-1 candidate set is **Addis AI Scribe, ElevenLabs Scribe and Google
+Chirp**. The table below also lists the challengers kept in the harness.
 
 | Provider | am | om | ti | so | en | Punctuation | Word confidence | Word timestamps |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -134,6 +143,17 @@ data/              manifests (audio referenced by relative path)
 4. A failed request records an error and the run continues.
 5. Every price carries the date it was read and its source URL.
 6. The synthetic fixture is for pipeline testing only and is labelled as such.
+
+## Related documents
+
+* [`docs/benchmark/PROVIDER_DOCS.md`](../docs/benchmark/PROVIDER_DOCS.md) — the
+  documentation check for the three candidates: language support, timestamps,
+  confidence, punctuation, limits, price and audio retention, with unverifiable
+  items marked.
+* [`docs/benchmark/RECOMMENDATION.md`](../docs/benchmark/RECOMMENDATION.md) —
+  provisional picks per language, explicitly labelled provisional.
+* [`docs/benchmark/DESIGN_RISKS.md`](../docs/benchmark/DESIGN_RISKS.md) — the
+  design risks the providers' documented behaviour creates.
 
 ## What this phase does **not** do
 

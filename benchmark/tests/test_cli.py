@@ -53,3 +53,32 @@ def test_runner_cache_layout_and_legacy_raw(tmp_path):
     legacy.write_text(json.dumps({"status": "ok", "clip_id": "c2"}), encoding="utf-8")
     records = load_records(out)
     assert {r["clip_id"] for r in records} == {"c1", "c2"}
+
+
+def test_csv_exports_are_written(tmp_path, capsys):
+    import csv
+
+    from qalbench.cli import main
+    from qalbench.fixtures import build_demo_manifest
+
+    fixture = build_demo_manifest(tmp_path / "fixture")
+    results = tmp_path / "results"
+    code = main(["smoke", "--out", str(tmp_path / "smoke")])
+    assert code == 0
+    smoke_csv = tmp_path / "smoke" / "results" / "per-clip.csv"
+    assert smoke_csv.exists()
+    with smoke_csv.open(encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows, "expected per-clip rows"
+    assert {"clip_id", "wer", "median_start_error_ms", "cost_usd"} <= set(rows[0])
+    summary_csv = tmp_path / "smoke" / "results" / "summary.csv"
+    assert summary_csv.exists()
+    with summary_csv.open(encoding="utf-8") as handle:
+        summary_rows = list(csv.DictReader(handle))
+    assert {"language", "provider", "pooled_wer", "median_start_error_ms"} <= set(summary_rows[0])
+
+
+def test_phase1_candidate_preset():
+    from qalbench.cli import CANDIDATE_PRESETS
+
+    assert CANDIDATE_PRESETS["phase1"] == ["addis", "elevenlabs", "google"]

@@ -238,6 +238,11 @@ def write_scores(manifest_path: str | Path, out_dir: str | Path, *, tolerance_ms
         "problems": problems,
     }
     _atomic_write(out / "scores.json", payload)
+    # CSVs are written on every score so a rerun always leaves a diffable artefact.
+    from .exports import write_per_clip_csv, write_summary_csv
+
+    write_per_clip_csv(out / "per-clip.csv", scores)
+    write_summary_csv(out / "summary.csv", summaries)
     return payload
 
 
