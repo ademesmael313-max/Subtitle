@@ -20,7 +20,7 @@ import androidx.room.RoomDatabase
         ExportJobEntity::class,
     TranscriptionEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class QalDatabase : RoomDatabase() {

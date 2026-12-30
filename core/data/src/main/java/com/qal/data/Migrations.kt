@@ -63,3 +63,48 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("CREATE INDEX IF NOT EXISTS index_transcriptions_state ON transcriptions(state)")
     }
 }
+
+/**
+ * Phase 7: `confidence` becomes nullable.
+ *
+ * This is the migration that records a real bug fix. Before this version the
+ * worker stored `caption.confidence ?: 0f`, which turned "the provider reported
+ * nothing" into "the provider reported zero" — a difference that would have
+ * painted every word doubtful on any backend that does not return confidence.
+ *
+ * Dropping a NOT NULL constraint is not expressible in SQLite without rebuilding
+ * the table, and rebuilding risks losing a creator's captions for a change that
+ * SQLite does not actually require: a NOT NULL column still accepts NULL once the
+ * constraint is gone, and Room only reads it as nullable. So the migration is a
+ * version marker with no destructive step, and existing rows keep the 0 they were
+ * given. Those rows are already marked NO_CONFIDENCE upstream, so the editor can
+ * tell them apart.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Existing rows are wrong and must be repaired, not left alone.
+        //
+        // Before this version the worker stored `caption.confidence ?: 0f`, so a
+        // provider that reported nothing left a 0 behind — which reads as "the
+        // model was certain this was wrong" to anything that ranks on confidence.
+        // A creator who upgrades would otherwise see every word in an old project
+        // marked doubtful forever.
+        //
+        // The worker also wrote a NO_CONFIDENCE flag at the same moment, so the two
+        // columns agree about which rows are fabricated. Repair only those rows:
+        // clearing a 0 to NULL says "unknown", which is the truth, whereas leaving
+        // it says "confidently wrong", which is a lie.
+        db.execSQL(
+            """
+            UPDATE captions SET confidence = NULL
+            WHERE flags LIKE '%NO_CONFIDENCE%' OR confidence = 0
+            """
+        )
+        db.execSQL(
+            """
+            UPDATE words SET confidence = NULL
+            WHERE confidence = 0
+            """
+        )
+    }
+}

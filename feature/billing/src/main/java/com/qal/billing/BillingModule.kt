@@ -16,7 +16,7 @@ object BillingModule {
     @Singleton
     fun provideBillingApi(
         @ApplicationContext context: Context,
-        tokenProvider: com.qal.transcribe.TokenProvider,
+        tokenProvider: com.qal.model.TokenProvider,
     ): BillingApi = BillingApi(
         baseUrl = BuildConfig.QAL_API_BASE_URL,
         tokenProvider = { tokenProvider.token() },

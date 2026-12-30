@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +27,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,11 +53,13 @@ import com.qal.model.LanguageTag
  * decoration: it runs only while a job is actually in flight, and it collapses to a
  * static bar under reduced motion rather than animating for its own sake.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TranscriptionScreen(
     projectId: String,
     sourceUri: String,
     onDone: () -> Unit,
+    onOpenBilling: () -> Unit,
 ) {
     val viewModel: TranscriptionViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -70,8 +77,24 @@ fun TranscriptionScreen(
             selected = if (state.autoDetect) null else state.spokenLanguage,
             onSelect = { viewModel.selectSpokenLanguage(it) },
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(checked = state.autoDetect, onCheckedChange = { viewModel.toggleAutoDetect() })
+        // One accessibility node, not three: without merging, TalkBack reads the
+        // switch as "on/off" with no idea what it controls. The row is toggleable
+        // so the large label is the touch target, and the switch's own
+        // onCheckedChange is null so it is not announced twice.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = state.autoDetect,
+                    role = Role.Switch,
+                    onValueChange = { viewModel.toggleAutoDetect() },
+                ),
+        ) {
+            Switch(
+                checked = state.autoDetect,
+                onCheckedChange = null,
+            )
             Spacer(Modifier.width(spacing.sm))
             Text("Detect automatically")
         }
@@ -90,6 +113,22 @@ fun TranscriptionScreen(
         )
 
         Spacer(Modifier.height(spacing.lg))
+
+        // The cost is shown before the button, not after the charge. When the
+        // backend could not be reached the text says "cost unknown" rather than
+        // implying the job is free.
+        if (state.stage == TranscriptionViewModel.Stage.Idle) {
+            val cost = state.estimatedCredits
+            Text(
+                text = when {
+                    cost == null -> "Cost unknown until the server is reached"
+                    cost == 0 -> "This job is free"
+                    else -> "Costs about $cost credit${if (cost == 1) "" else "s"}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
         when (state.stage) {
             TranscriptionViewModel.Stage.Idle -> Button(
                 onClick = { viewModel.start() },
@@ -116,6 +155,20 @@ fun TranscriptionScreen(
                 Spacer(Modifier.height(spacing.sm))
                 Button(onClick = { viewModel.start() }) { Text("Try again") }
             }
+        }
+    }
+
+    // Phase 7: the low-credit sheet was written in phase 6 but never shown. It is
+    // shown here, at the moment the job cannot start, with the amount needed and
+    // the amount available — the two numbers that decide the outcome.
+    state.creditBlock?.let { block ->
+        ModalBottomSheet(onDismissRequest = { viewModel.dismissCreditBlock() }) {
+            com.qal.billing.LowCreditSheet(
+                needed = block.needed,
+                available = block.available,
+                onTopUp = { viewModel.dismissCreditBlock(); onOpenBilling() },
+                onKeepEditing = { viewModel.dismissCreditBlock(); onDone() },
+            )
         }
     }
 }

@@ -8,6 +8,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.qal.model.TokenProvider
 
 /**
  * Enqueues transcription work.
@@ -45,15 +46,4 @@ object TranscriptionScheduler {
     fun cancel(context: Context, recordId: String) {
         WorkManager.getInstance(context).cancelUniqueWork("transcribe-$recordId")
     }
-}
-
-/**
- * Supplies the backend session token.
- *
- * Kept as an interface so the app can swap how it authenticates (today a dev token
- * issued by `/v1/tokens`; later a real account) without touching the worker.
- */
-interface TokenProvider {
-    /** Returns a bearer token, or null when the user is not signed in. */
-    fun token(): String?
 }

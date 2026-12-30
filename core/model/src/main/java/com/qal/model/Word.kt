@@ -14,7 +14,7 @@ data class Word(
     val text: String,
     val startMs: Long,
     val endMs: Long,
-    val confidence: Float = 1f,
+    val confidence: Float? = null,
     val index: Int = 0,
 ) {
     init {

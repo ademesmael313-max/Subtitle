@@ -164,6 +164,10 @@ fun QalApp(
                         projectId = route.projectId,
                         sourceUri = route.sourceUri,
                         onDone = { navController.popBackStack() },
+                        // The low-credit sheet's "Get credits" action lands on the
+                        // tab that already hosts the balance card and top-up sheet,
+                        // rather than opening a second, parallel billing flow.
+                        onOpenBilling = { navController.navigate(RouteMe) },
                     )
                 }
 

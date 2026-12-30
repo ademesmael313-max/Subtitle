@@ -13,6 +13,7 @@ import com.qal.data.CaptionDao
 import com.qal.data.CaptionEntity
 import com.qal.data.TranscriptionDao
 import com.qal.data.WordEntity
+import com.qal.model.CaptionFlag
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.delay
@@ -92,7 +93,7 @@ class TranscriptionWorker @AssistedInject constructor(
                             text = caption.text,
                             startMs = caption.startMs,
                             endMs = caption.endMs,
-                            confidence = caption.confidence ?: 0f,
+                            confidence = caption.confidence,
                             translation = null,
                             flags = buildFlags(caption),
                             updatedAtEpochMs = now,
@@ -120,8 +121,8 @@ class TranscriptionWorker @AssistedInject constructor(
 
     /** Stale and edited flags travel with the caption so the editor can ask before overwriting. */
     private fun buildFlags(caption: TranscriptionApi.RemoteCaption): String = buildList {
-        if (caption.stale) add("STALE")
-        if (caption.edited) add("MANUAL_EDIT")
+        if (caption.stale) add(CaptionFlag.STALE_TRANSLATION.name)
+        if (caption.edited) add(CaptionFlag.MANUAL_EDIT.name)
         if (caption.confidence == null) add("NO_CONFIDENCE")
     }.joinToString(",")
 
