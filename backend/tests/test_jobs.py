@@ -54,7 +54,7 @@ class AlwaysFails:
 class JobLifecycleTest(unittest.TestCase):
     def test_successful_job_produces_captions_and_records_cost(self):
         with tmpdir() as tmp:
-            api, engine, store, vault, _tokens, _settings = build(tmp)
+            api, engine, store, vault, _tokens, _settings, _ledger, _webhooks, _billing = build(tmp)
             job = engine.create(JobSpec(new_job_id(), "u1", "am", None, 1.0))
             vault.write(job["id"], b"x" * 100)
             engine.submit(job["id"])
@@ -68,7 +68,7 @@ class JobLifecycleTest(unittest.TestCase):
 
     def test_translation_job_produces_translated_captions(self):
         with tmpdir() as tmp:
-            api, engine, store, vault, _tokens, _settings = build(tmp)
+            api, engine, store, vault, _tokens, _settings, _ledger, _webhooks, _billing = build(tmp)
             job = engine.create(JobSpec(new_job_id(), "u1", "am", "en", 1.0))
             vault.write(job["id"], b"x" * 100)
             engine.submit(job["id"])
@@ -81,7 +81,7 @@ class JobLifecycleTest(unittest.TestCase):
     def test_retry_recovers_and_does_not_double_charge(self):
         with tmpdir() as tmp:
             flaky = FlakyStt(failures=2)
-            _api, engine, store, vault, _t, _s = build(tmp, registry={"dryrun": flaky, "dryrun_translation": DryRunTranslation()})
+            _api, engine, store, vault, _t, _s, _ledger, _webhooks, _billing = build(tmp, registry={"dryrun": flaky, "dryrun_translation": DryRunTranslation()})
             job = engine.create(JobSpec(new_job_id(), "u1", "am", None, 1.0))
             vault.write(job["id"], b"x" * 100)
             engine.submit(job["id"])
@@ -93,7 +93,7 @@ class JobLifecycleTest(unittest.TestCase):
     def test_terminal_failure_is_not_retried(self):
         with tmpdir() as tmp:
             always = AlwaysFails(retryable=False)
-            _api, engine, store, vault, _t, _s = build(tmp, registry={"dryrun": always, "dryrun_translation": DryRunTranslation()})
+            _api, engine, store, vault, _t, _s, _ledger, _webhooks, _billing = build(tmp, registry={"dryrun": always, "dryrun_translation": DryRunTranslation()})
             job = engine.create(JobSpec(new_job_id(), "u1", "am", None, 1.0))
             vault.write(job["id"], b"x" * 100)
             engine.submit(job["id"])
@@ -106,7 +106,7 @@ class JobLifecycleTest(unittest.TestCase):
     def test_retry_budget_is_bounded(self):
         with tmpdir() as tmp:
             always = AlwaysFails(retryable=True)
-            _api, engine, store, vault, _t, _s = build(tmp, registry={"dryrun": always, "dryrun_translation": DryRunTranslation()}, max_attempts=3)
+            _api, engine, store, vault, _t, _s, _ledger, _webhooks, _billing = build(tmp, registry={"dryrun": always, "dryrun_translation": DryRunTranslation()}, max_attempts=3)
             job = engine.create(JobSpec(new_job_id(), "u1", "am", None, 1.0))
             vault.write(job["id"], b"x" * 100)
             engine.submit(job["id"])
@@ -117,7 +117,7 @@ class JobLifecycleTest(unittest.TestCase):
     def test_failed_job_still_deletes_audio(self):
         with tmpdir() as tmp:
             always = AlwaysFails()
-            _api, engine, store, vault, _t, _s = build(tmp, registry={"dryrun": always, "dryrun_translation": DryRunTranslation()})
+            _api, engine, store, vault, _t, _s, _ledger, _webhooks, _billing = build(tmp, registry={"dryrun": always, "dryrun_translation": DryRunTranslation()})
             job = engine.create(JobSpec(new_job_id(), "u1", "am", None, 1.0))
             vault.write(job["id"], b"x" * 100)
             engine.submit(job["id"])
@@ -127,7 +127,7 @@ class JobLifecycleTest(unittest.TestCase):
     def test_cancel_stops_a_running_job(self):
         with tmpdir() as tmp:
             slow = DryRunStt()
-            _api, engine, store, vault, _t, _s = build(tmp, registry={"dryrun": slow, "dryrun_translation": DryRunTranslation()})
+            _api, engine, store, vault, _t, _s, _ledger, _webhooks, _billing = build(tmp, registry={"dryrun": slow, "dryrun_translation": DryRunTranslation()})
             job = engine.create(JobSpec(new_job_id(), "u1", "am", None, 1.0))
             vault.write(job["id"], b"x" * 100)
             engine.submit(job["id"])

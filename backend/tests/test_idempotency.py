@@ -16,7 +16,7 @@ def _request(path: str, method: str, body: bytes = b"", headers: dict | None = N
 
 class IdempotencyTest(unittest.TestCase):
     def _api(self, tmp):
-        api, engine, store, vault, tokens, settings = build(tmp)
+        api, engine, store, vault, tokens, settings, _ledger, _webhooks, _billing = build(tmp)
         token = tokens.issue("u1")
         return api, store, token
 

@@ -23,6 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Callable
 
+from .billing import BillingService, InsufficientCredits, quote
 from .captions import ETHIOPIC, LATIN, Caption, CaptionLimits, LIMITS, Word, build_captions
 from .providers.base import ProviderError, Transcript
 from .providers.cost import CostRecord, estimate
@@ -74,6 +75,7 @@ class JobEngine:
         vault: AudioVault,
         router: ProviderRouter,
         settings,
+        billing: BillingService | None = None,
         *,
         workers: int = 4,
         clock: Callable[[], float] = time.time,
@@ -83,6 +85,7 @@ class JobEngine:
         self.vault = vault
         self.router = router
         self.settings = settings
+        self.billing = billing
         self.clock = clock
         self.sleep = sleep
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="qal-job")
@@ -116,10 +119,23 @@ class JobEngine:
         return job
 
     def submit(self, job_id: str) -> None:
-        """Queue the job. Returns immediately; the API reports progress by polling."""
+        """Queue the job. Returns immediately; the API reports progress by polling.
+
+        Credits are reserved here, before any provider is called, so a job that
+        cannot pay never reaches a provider. The reservation is held rather than
+        spent: it becomes a debit on success and is returned on failure.
+        """
         self._cancelled.discard(job_id)
         self.store.update_job(job_id, status=UPLOADED, updated_at=self.clock())
         self._pool.submit(self._run, job_id)
+
+    def _reserve(self, job: dict) -> int:
+        """Reserve credits for a job. Returns 0 when billing is not configured."""
+        if self.billing is None:
+            return 0
+        duration_ms = int(job["audio_seconds"] * 1000)
+        q = quote(job["language"], duration_ms, job.get("target_language"))
+        return self.billing.reserve(job["user_id"], job["id"], q.total)
 
     def cancel(self, job_id: str) -> bool:
         job = self.store.get_job(job_id)
@@ -140,11 +156,21 @@ class JobEngine:
         if job is None or job["status"] in TERMINAL:
             return
         try:
+            try:
+                self._reserve(job)
+            except InsufficientCredits as exc:
+                # A job that cannot pay never reaches a provider. The reason is
+                # recorded so the client can show the top-up sheet instead of a
+                # generic failure.
+                self._fail(job_id, "insufficient_credits", f"need {exc.needed}, have {exc.available}")
+                return
             transcript = self._transcribe(job)
             captions = self._build_captions(transcript, job)
             if job.get("target_language") and job["target_language"] != job["language"]:
                 captions = self._translate(captions, job)
             self.store.replace_captions(job_id, [_caption_row(c, i) for i, c in enumerate(captions)])
+            if self.billing is not None:
+                self.billing.charge(job["user_id"], job_id)
             self.store.update_job(
                 job_id,
                 status=READY,
@@ -156,10 +182,13 @@ class JobEngine:
                 updated_at=self.clock(),
             )
         except ProviderError as exc:
+            self._release(job)
             self._fail(job_id, "provider_error", str(exc))
         except _Cancelled:
+            self._release(job)
             self.store.update_job(job_id, status=CANCELLED, completed_at=self.clock(), updated_at=self.clock())
         except Exception as exc:  # noqa: BLE001 - a job must never take the worker down
+            self._release(job)
             self._fail(job_id, "internal_error", str(exc))
         finally:
             # Audio is deleted on every terminal path. The transcript is already
@@ -300,6 +329,10 @@ class JobEngine:
             self.store.record_cost(record.as_row())
 
     # -- failure ----------------------------------------------------------
+
+    def _release(self, job: dict) -> None:
+        if self.billing is not None:
+            self.billing.release(job["user_id"], job["id"])
 
     def _fail(self, job_id: str, code: str, message: str) -> None:
         # The message is kept short and never contains transcript text.

@@ -42,6 +42,15 @@ class Settings:
     elevenlabs_api_key: str | None = None
     azure_translator_key: str | None = None
     azure_translator_region: str | None = None
+    # Payments
+    ledger_path: str = "qal_ledger.db"
+    payments_path: str = "qal_payments.db"
+    chapa_secret_key: str | None = None
+    chapa_webhook_secret: str | None = None
+    play_billing_enabled: bool = False
+    play_service_account: str | None = None
+    play_package_name: str | None = None
+    sandbox_payments: bool = True
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -74,6 +83,14 @@ class Settings:
             elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY"),
             azure_translator_key=os.environ.get("AZURE_TRANSLATOR_KEY"),
             azure_translator_region=os.environ.get("AZURE_TRANSLATOR_REGION"),
+            ledger_path=os.environ.get("QAL_LEDGER", "qal_ledger.db"),
+            payments_path=os.environ.get("QAL_PAYMENTS", "qal_payments.db"),
+            chapa_secret_key=os.environ.get("CHAPA_SECRET_KEY"),
+            chapa_webhook_secret=os.environ.get("CHAPA_WEBHOOK_SECRET"),
+            play_billing_enabled=os.environ.get("QAL_PLAY_BILLING", "0") == "1",
+            play_service_account=os.environ.get("QAL_PLAY_SERVICE_ACCOUNT"),
+            play_package_name=os.environ.get("QAL_PLAY_PACKAGE"),
+            sandbox_payments=os.environ.get("QAL_SANDBOX_PAYMENTS", "1") == "1",
         )
 
     def routing_table(self) -> RoutingTable:

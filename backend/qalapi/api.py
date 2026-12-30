@@ -13,11 +13,17 @@ from __future__ import annotations
 
 import json
 import time
+import uuid
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any, Callable
 
 from .auth import AuthError, TokenService, extract_bearer
+from .billing import BillingService, InsufficientCredits, quote as quote_job
+from .catalog import Catalog
+from .ledger import Ledger
+from .payments.base import PaymentStatus
+from .webhooks import WebhookProcessor
 from .idempotency import IdempotencyConflict, claim, request_hash
 from .jobs import CANCELLED, READY, TERMINAL, JobEngine, JobSpec, new_job_id
 from .ratelimit import DailyQuota, QuotaExceeded, RateLimitExceeded, SlidingWindowRateLimiter, day_start
@@ -57,12 +63,30 @@ class Response:
 class Api:
     """The API surface, independent of the HTTP server."""
 
-    def __init__(self, store: Store, vault: AudioVault, engine: JobEngine, settings, tokens: TokenService):
+    def __init__(
+        self,
+        store: Store,
+        vault: AudioVault,
+        engine: JobEngine,
+        settings,
+        tokens: TokenService,
+        *,
+        ledger: Ledger | None = None,
+        catalog: Catalog | None = None,
+        billing: BillingService | None = None,
+        payments: dict | None = None,
+        webhooks: WebhookProcessor | None = None,
+    ):
         self.store = store
         self.vault = vault
         self.engine = engine
         self.settings = settings
         self.tokens = tokens
+        self.ledger = ledger or Ledger(":memory:")
+        self.catalog = catalog or Catalog()
+        self.billing = billing or BillingService(self.ledger)
+        self.payments = dict(payments or {})
+        self.webhooks = webhooks or WebhookProcessor(":memory:")
         self.limiter = SlidingWindowRateLimiter(settings.requests_per_minute)
         self.quota = DailyQuota(settings.audio_seconds_per_day)
 
@@ -75,6 +99,11 @@ class Api:
             if request.path == "/v1/config" and request.method == "GET":
                 return Response(HTTPStatus.OK, self.settings.describe())
 
+            # Provider webhooks are authenticated by signature, not by a token,
+            # and they must be handled before the token check.
+            if request.path == "/v1/webhooks/chapa" and request.method == "POST":
+                return self._chapa_webhook(request)
+
             self.limiter.check(self._client_key(request))
 
             # Issuing a token cannot itself require one.
@@ -86,6 +115,21 @@ class Api:
                 return self._create_job(request, session.user_id)
             if request.path == "/v1/jobs" and request.method == "GET":
                 return self._list_jobs(request, session.user_id)
+
+            if request.path == "/v1/me/balance" and request.method == "GET":
+                return self._balance(session.user_id)
+            if request.path == "/v1/catalog" and request.method == "GET":
+                return Response(HTTPStatus.OK, {"products": self.catalog.as_dict()})
+            if request.path == "/v1/jobs/quote" and request.method == "GET":
+                return self._quote(request)
+            if request.path == "/v1/payments" and request.method == "GET":
+                return self._payment_history(session.user_id)
+            if request.path == "/v1/payments/checkout" and request.method == "POST":
+                return self._checkout(request, session.user_id)
+            if request.path == "/v1/payments/verify" and request.method == "POST":
+                return self._verify_payment(request, session.user_id)
+            if request.path == "/v1/payments/restore" and request.method == "POST":
+                return self._restore(request, session.user_id)
 
             parts = request.path.strip("/").split("/")
             # /v1/jobs/{id}[/audio|/captions|/start|/cancel]
@@ -112,6 +156,11 @@ class Api:
             return Response(HTTPStatus.TOO_MANY_REQUESTS, {"error": "rate_limited", "retry_after_s": round(exc.retry_after_s)}, {"Retry-After": str(int(exc.retry_after_s) + 1)})
         except QuotaExceeded as exc:
             return Response(HTTPStatus.TOO_MANY_REQUESTS, {"error": "quota_exceeded", "used_seconds": round(exc.used_seconds), "limit_seconds": round(exc.limit_seconds)})
+        except InsufficientCredits as exc:
+            return Response(
+                HTTPStatus.PAYMENT_REQUIRED,
+                {"error": "insufficient_credits", "needed": exc.needed, "available": exc.available},
+            )
         except _NotFound:
             return Response(HTTPStatus.NOT_FOUND, {"error": "not_found"})
         except IdempotencyConflict as exc:
@@ -247,6 +296,154 @@ class Api:
         return Response(HTTPStatus.OK, {"deleted": removed})
 
     # -- helpers ----------------------------------------------------------
+
+
+    # -- credits ----------------------------------------------------------
+
+    def _balance(self, user_id: str) -> Response:
+        return Response(HTTPStatus.OK, self.billing.balance(user_id).as_dict())
+
+    def _quote(self, request: Request) -> Response:
+        language = (request.query.get("language") or ["am"])[0]
+        duration_ms = int((request.query.get("duration_ms") or ["0"])[0])
+        target = (request.query.get("target_language") or [None])[0]
+        q = quote_job(language, duration_ms, target)
+        return Response(HTTPStatus.OK, q.as_dict())
+
+    # -- payments ---------------------------------------------------------
+
+    def _payment_history(self, user_id: str) -> Response:
+        return Response(HTTPStatus.OK, {"payments": self.webhooks.list_payments(user_id)})
+
+    def _provider(self, name: str | None = None):
+        if name:
+            return self.payments.get(name)
+        # Prefer a provider that is actually usable, in a fixed order.
+        for candidate in ("chapa", "play", "sandbox"):
+            provider = self.payments.get(candidate)
+            if provider is not None and getattr(provider, "available", False):
+                return provider
+        return self.payments.get("sandbox")
+
+    def _checkout(self, request: Request, user_id: str) -> Response:
+        body = request.json()
+        product_id = str(body.get("product_id") or "")
+        product = self.catalog.get(product_id)
+        if product is None:
+            return Response(HTTPStatus.BAD_REQUEST, {"error": "unknown_product"})
+        provider = self._provider(body.get("provider"))
+        if provider is None or not getattr(provider, "available", False):
+            reason = getattr(provider, "unavailable_reason", None) or "no payment provider configured"
+            return Response(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "provider_unavailable", "reason": reason})
+
+        reference = f"{product_id}-{user_id}-{uuid.uuid4().hex[:12]}"
+        session = provider.create_checkout(
+            reference=reference,
+            amount_minor=product.price_minor,
+            currency=product.currency,
+            description=f"{product.title} ({product.credits} credits)",
+            return_url=body.get("return_url"),
+        )
+        self.webhooks.record_payment(
+            reference=reference,
+            user_id=user_id,
+            provider=provider.name,
+            product_id=product.id,
+            amount_minor=product.price_minor,
+            currency=product.currency,
+            credits=product.credits,
+        )
+        return Response(HTTPStatus.OK, session.as_dict())
+
+    def _verify_payment(self, request: Request, user_id: str) -> Response:
+        reference = str(request.json().get("reference") or "")
+        record = self.webhooks.get_payment(reference)
+        if record is None or record["user_id"] != user_id:
+            return Response(HTTPStatus.NOT_FOUND, {"error": "unknown_payment"})
+        provider = self._provider(record["provider"])
+        if provider is None:
+            return Response(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "provider_unavailable"})
+        verified = provider.verify(reference)
+        return self._settle(reference, record, verified)
+
+    def _restore(self, request: Request, user_id: str) -> Response:
+        """Re-verify purchases the client remembers.
+
+        A restore is not a trust exercise: the client supplies references, and the
+        server verifies each one again and credits nothing that is not already
+        credited.
+        """
+        references = request.json().get("references") or []
+        results = []
+        for reference in references[:50]:
+            record = self.webhooks.get_payment(str(reference))
+            if record is None or record["user_id"] != user_id:
+                results.append({"reference": reference, "restored": False, "reason": "unknown"})
+                continue
+            provider = self._provider(record["provider"])
+            if provider is None:
+                results.append({"reference": reference, "restored": False, "reason": "provider_unavailable"})
+                continue
+            verified = provider.verify(str(reference))
+            outcome = self._settle(str(reference), record, verified)
+            results.append({"reference": reference, "restored": outcome.payload.get("credited", False)})
+        return Response(HTTPStatus.OK, {"results": results})
+
+    def _settle(self, reference: str, record: dict, verified) -> Response:
+        """Apply a verified payment: credit once, and only once.
+
+        ``ledger.grant`` is keyed on the reference, so a second verification of the
+        same payment is a no-op rather than a second grant.
+        """
+        status = verified.status.value if hasattr(verified.status, "value") else str(verified.status)
+        applied = self.webhooks.apply(
+            provider=record["provider"], reference=reference, status=status, raw=reference.encode("utf-8")
+        )
+        credited = False
+        if status == PaymentStatus.SUCCEEDED.value and record["credits"] > 0:
+            credited = self.ledger.grant(
+                record["user_id"],
+                "topup" if record["product_id"] and record["product_id"].startswith("topup") else "plan",
+                record["credits"],
+                idempotency_key=reference,
+                meta=f"idem:{reference}",
+            )
+        elif status == PaymentStatus.REFUNDED.value and record["credits"] > 0:
+            self.ledger.refund(record["user_id"], -record["credits"], job_id=reference, idempotency_key=reference)
+        return Response(
+            HTTPStatus.OK,
+            {"reference": reference, "status": status, "credited": credited, "applied": applied.applied},
+        )
+
+    def _chapa_webhook(self, request: Request) -> Response:
+        provider = self.payments.get("chapa")
+        if provider is None:
+            return Response(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "provider_unavailable"})
+        verified = provider.verify_webhook(request.body, request.headers)
+        if verified is None:
+            # An unauthenticated delivery is rejected, not ignored.
+            return Response(HTTPStatus.UNAUTHORIZED, {"error": "invalid_signature"})
+        record = self.webhooks.get_payment(verified.reference)
+        if record is None:
+            # Acknowledge so the provider stops retrying, but credit nothing.
+            return Response(HTTPStatus.OK, {"accepted": True, "applied": False, "reason": "unknown payment"})
+        status = verified.status.value if hasattr(verified.status, "value") else str(verified.status)
+        outcome = self.webhooks.apply(
+            provider="chapa", reference=verified.reference, status=status, raw=request.body
+        )
+        credited = False
+        if outcome.applied and status == PaymentStatus.SUCCEEDED.value and record["credits"] > 0:
+            credited = self.ledger.grant(
+                record["user_id"],
+                "topup" if record["product_id"] and record["product_id"].startswith("topup") else "plan",
+                record["credits"],
+                idempotency_key=verified.reference,
+                meta=f"idem:{verified.reference}",
+            )
+        return Response(
+            HTTPStatus.OK,
+            {"accepted": True, "duplicate": outcome.duplicate, "applied": outcome.applied, "credited": credited},
+        )
 
     def _owned(self, job_id: str, user_id: str) -> dict:
         job = self.store.get_job(job_id)
