@@ -18,13 +18,33 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.qal.billing.BalanceCard
+import com.qal.billing.BillingViewModel
+import com.qal.billing.Receipt
+import com.qal.billing.TopUpSheet
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.qal.design.theme.QalTheme
+
+/** Opens a hosted checkout in the user's browser. */
+@Composable
+private fun rememberCheckoutLauncher(): (String) -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember(context) {
+        { url: String ->
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(intent) }
+        }
+    }
+}
 
 /**
  * The Me place: credits, plan, brand kit and settings.
@@ -44,6 +64,12 @@ fun MeScreen(
     val spacing = QalTheme.spacing
     var leftHanded by remember { mutableStateOf(false) }
 
+    val billing: BillingViewModel = hiltViewModel()
+    val billingState by billing.state.collectAsStateWithLifecycle()
+    var showTopUp by remember { mutableStateOf(false) }
+    val checkoutLauncher = rememberCheckoutLauncher()
+    LaunchedEffect(Unit) { billing.refresh() }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = colors.background,
@@ -55,13 +81,27 @@ fun MeScreen(
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            MeRow(
-                title = "Credits",
-                subtitle = "12 credits · 12 minutes of transcription",
+            BalanceCard(
+                balance = billingState.balance,
+                onTopUp = { showTopUp = true },
             )
-            MeRow(title = "Plan", subtitle = "Free trial")
+            billingState.lastReceipt?.let { receipt ->
+                Spacer(Modifier.height(spacing.sm))
+                Receipt(payment = receipt, locale = "en")
+            }
             MeRow(title = "Brand kit", subtitle = "Noto Sans · coral accent")
             MeRow(title = "Settings", subtitle = "English · dark follows system")
+
+            if (showTopUp) {
+                TopUpSheet(
+                    products = billingState.products,
+                    onSelect = { product ->
+                        showTopUp = false
+                        billing.purchase(product.id, checkoutLauncher)
+                    },
+                    onDismiss = { showTopUp = false },
+                )
+            }
 
             HorizontalDivider(color = colors.outlineVariant, modifier = Modifier.padding(vertical = spacing.sm))
 

@@ -20,7 +20,14 @@ from urllib.parse import parse_qs, urlparse
 
 from .api import Api, Request
 from .auth import TokenService
+from .billing import BillingService
+from .catalog import Catalog
 from .config import Settings
+from .ledger import Ledger
+from .payments.chapa import ChapaProvider
+from .payments.play import PlayBillingProvider
+from .payments.sandbox import SandboxProvider
+from .webhooks import WebhookProcessor
 from .jobs import JobEngine
 from .providers.dryrun import DryRunStt, DryRunTranslation
 from .providers.router import ProviderRouter
@@ -84,8 +91,32 @@ def build(settings: Settings, *, registry: dict | None = None, dryrun: bool = Tr
         registry.setdefault("dryrun_translation", DryRunTranslation())
 
     router = ProviderRouter(settings.routing_table(), registry)
-    engine = JobEngine(store, vault, router, settings)
-    return Api(store, vault, engine, settings, tokens), engine
+
+    ledger = Ledger(settings.ledger_path)
+    webhooks = WebhookProcessor(settings.payments_path)
+    billing = BillingService(ledger)
+
+    engine = JobEngine(store, vault, router, settings, billing=billing)
+    api = Api(
+        store, vault, engine, settings, tokens,
+        ledger=ledger,
+        catalog=Catalog(),
+        billing=billing,
+        webhooks=webhooks,
+        payments={
+            "chapa": ChapaProvider(
+                secret_key=settings.chapa_secret_key,
+                webhook_secret=settings.chapa_webhook_secret,
+            ),
+            "play": PlayBillingProvider(
+                enabled=settings.play_billing_enabled,
+                service_account_json=settings.play_service_account,
+                package_name=settings.play_package_name,
+            ),
+            "sandbox": SandboxProvider(),
+        },
+    )
+    return api, engine
 
 
 def serve(settings: Settings, *, registry: dict | None = None, dryrun: bool = True) -> ThreadingHTTPServer:

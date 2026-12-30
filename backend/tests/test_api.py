@@ -23,7 +23,7 @@ def _request(path: str, method: str, body: bytes = b"", headers: dict | None = N
 class ApiTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tmpdir()
-        self.api, self.engine, self.store, self.vault, self.tokens, self.settings = build(self._tmp.name)
+        self.api, self.engine, self.store, self.vault, self.tokens, self.settings, self.ledger, self.webhooks, self.billing = build(self._tmp.name)
         self.token = self.tokens.issue("user-1")
         self.auth = {"authorization": f"Bearer {self.token}"}
 
@@ -149,7 +149,7 @@ class ApiTest(unittest.TestCase):
 
     def test_quota_is_enforced(self):
         # A 120-second clip fits the 180-second limit but not a 60-second daily quota.
-        api, engine, store, vault, tokens, settings = build(self._tmp.name, audio_seconds_per_day=60)
+        api, engine, store, vault, tokens, settings, _ledger, _webhooks, _billing = build(self._tmp.name, audio_seconds_per_day=60)
         self.addCleanup(engine.shutdown)
         token = tokens.issue("user-3")
         body = b'{"language":"am","target_language":null,"duration_ms":120000}'

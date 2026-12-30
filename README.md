@@ -16,7 +16,7 @@ This repository is being built in phases, each approved before the next starts.
 | 3 | Import, preview, timeline editor | **Merged, not compiled** |
 | 4 | Caption renderer + export | **Merged, not compiled** |
 | 5 | Transcription and translation backend | **Backend runs and is tested (77 tests); Android not compiled** |
-| 6 | Credits and payments | Not started |
+| 6 | Credits, subscription and payments | **Backend runs and is tested (126 tests); Android not compiled** |
 | 7 | Unique features, polish, performance | Not started |
 
 ## Phase 1 — what exists
