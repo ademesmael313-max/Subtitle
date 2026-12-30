@@ -58,6 +58,7 @@ dependencies {
     implementation(project(":feature:import"))
     implementation(project(":feature:editor"))
     implementation(project(":feature:export"))
+    implementation(project(":feature:transcribe"))
     implementation(project(":render"))
 
     implementation(libs.androidx.core.ktx)

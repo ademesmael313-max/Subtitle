@@ -56,6 +56,7 @@ fun EditorScreen(
     onEvent: (EditorEvent) -> Unit,
     onBack: () -> Unit,
     onExport: () -> Unit = {},
+    onTranscribe: () -> Unit = {},
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     modifier: Modifier = Modifier,
@@ -131,6 +132,7 @@ fun EditorScreen(
                     state = state,
                     onEvent = onEvent,
                     onExport = onExport,
+                    onTranscribe = onTranscribe,
                 )
             }
         }

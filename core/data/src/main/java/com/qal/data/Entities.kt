@@ -97,3 +97,27 @@ data class ExportJobEntity(
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
 )
+
+/**
+ * The app-side record of a backend transcription job.
+ *
+ * The backend owns the job; this row is what lets the app survive a process death
+ * mid-upload and pick the job back up. It mirrors the remote state rather than
+ * duplicating it, so the backend's status always wins on conflict.
+ */
+@Entity(tableName = "transcriptions", indices = [Index("projectId"), Index("state")])
+data class TranscriptionEntity(
+    @PrimaryKey val id: String,
+    val projectId: String,
+    val backendJobId: String,
+    val sourceUri: String,
+    val language: String,
+    val targetLanguage: String?,
+    /** queued | uploading | transcribing | translating | ready | failed */
+    val state: String,
+    val bytes: Long = 0,
+    val percent: Int = 0,
+    val errorCode: String? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
