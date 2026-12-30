@@ -14,6 +14,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -26,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qal.billing.BalanceCard
+import com.qal.billing.DataDeletionState
 import com.qal.billing.BillingViewModel
 import com.qal.billing.Receipt
 import com.qal.billing.TopUpSheet
@@ -66,7 +69,9 @@ fun MeScreen(
 
     val billing: BillingViewModel = hiltViewModel()
     val billingState by billing.state.collectAsStateWithLifecycle()
+    val deletion by billing.dataDeletion.collectAsStateWithLifecycle()
     var showTopUp by remember { mutableStateOf(false) }
+    var showDeleteData by remember { mutableStateOf(false) }
     val checkoutLauncher = rememberCheckoutLauncher()
     LaunchedEffect(Unit) { billing.refresh() }
 
@@ -91,6 +96,54 @@ fun MeScreen(
             }
             MeRow(title = "Brand kit", subtitle = "Noto Sans · coral accent")
             MeRow(title = "Settings", subtitle = "English · dark follows system")
+
+            // Data deletion. Two taps: the row opens a confirmation, because an
+            // irreversible action reached by a single accidental tap is a bug, not
+            // a convenience. Play requires the ability to delete in-app.
+            MeRow(title = "Delete my data", subtitle = "Removes your jobs, captions and uploaded audio") {
+                showDeleteData = true
+            }
+            (deletion as? DataDeletionState.Done)?.let { done ->
+                Text(
+                    text = done.summary,
+                    style = type.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm),
+                )
+            }
+            if (deletion is DataDeletionState.Failed) {
+                Text(
+                    text = "Could not delete your data. Nothing was removed — try again.",
+                    style = type.bodySmall,
+                    color = colors.error,
+                    modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm),
+                )
+            }
+
+            if (showDeleteData) {
+                AlertDialog(
+                    onDismissRequest = { showDeleteData = false },
+                    title = { Text("Delete my data?") },
+                    text = {
+                        Text(
+                            "This removes your transcription jobs, captions and uploaded " +
+                                "audio from the server immediately. It cannot be undone. " +
+                                "Your projects and edits on this phone are not affected.",
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showDeleteData = false
+                                billing.deleteData()
+                            },
+                        ) { Text("Delete") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDeleteData = false }) { Text("Cancel") }
+                    },
+                )
+            }
 
             if (showTopUp) {
                 TopUpSheet(
@@ -133,13 +186,18 @@ fun MeScreen(
 }
 
 @Composable
-private fun MeRow(title: String, subtitle: String) {
+private fun MeRow(
+    title: String,
+    subtitle: String,
+    onClick: (() -> Unit)? = null,
+) {
     val colors = QalTheme.colors
     val type = QalTheme.type
     val spacing = QalTheme.spacing
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
             .padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,

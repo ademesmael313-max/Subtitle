@@ -38,6 +38,10 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:media"))
     implementation(project(":core:design"))
+    // Phase 7: the credit check before a billable job. Billing depends only on
+    // core modules (TokenProvider moved to :core:model for this reason), so this
+    // edge cannot form a cycle.
+    implementation(project(":feature:billing"))
 
     implementation(libs.androidx.core.ktx)
     implementation(platform(libs.compose.bom))

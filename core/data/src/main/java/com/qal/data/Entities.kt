@@ -40,7 +40,7 @@ data class CaptionEntity(
     val text: String,
     val startMs: Long,
     val endMs: Long,
-    val confidence: Float,
+    val confidence: Float?,
     val translation: String?,
     val flags: String,
     val updatedAtEpochMs: Long,
@@ -57,7 +57,7 @@ data class WordEntity(
     val text: String,
     val startMs: Long,
     val endMs: Long,
-    val confidence: Float,
+    val confidence: Float?,
     val wordIndex: Int,
 )
 

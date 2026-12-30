@@ -87,7 +87,10 @@ fun applyEditorCommand(
             endMs = maxOf(first.endMs, second.endMs),
             text = joinText(first.text, second.text),
             words = first.words + second.words.map { it.copy(captionId = first.id) },
-            confidence = minOf(first.confidence, second.confidence),
+            // Null-safe: merging a scored word with an unscored one leaves the
+            // merged cue unscored, not falsely confident or falsely doubtful.
+            confidence = minOf(first.confidence ?: 1f, second.confidence ?: 1f)
+                .takeIf { first.confidence != null && second.confidence != null },
             translation = null,
             flags = (first.flags + second.flags) - CaptionFlag.OVERLAP,
         )
@@ -115,7 +118,8 @@ fun applyEditorCommand(
             text = command.text,
             startMs = start,
             endMs = end,
-            confidence = 1f,
+            // A cue the user typed has no provider confidence to report.
+            confidence = null,
             updatedAtEpochMs = 0L,
         )
         document.plus(caption)

@@ -155,6 +155,40 @@ class Store:
         ).fetchall()
         return [dict(r) for r in rows]
 
+    def purge_user(self, user_id: str) -> dict:
+        """Delete every record belonging to one user, and report what went.
+
+        Google Play requires that an account's data can be deleted, and a
+        per-job audio delete is not that. This is the operation the privacy
+        policy promises, so it must be complete and it must say what it removed:
+        a deletion that quietly leaves captions behind is worse than no button,
+        because the user believes the data is gone.
+
+        The credit ledger is deliberately *not* purged here. It is the financial
+        record of what was purchased and consumed, and it is kept under the
+        retention rules for payment records rather than for user content. The
+        ledger holds no transcript text and no media.
+        """
+        with self._lock:
+            conn = self._connect()
+            job_ids = [
+                r["id"]
+                for r in conn.execute("SELECT id FROM jobs WHERE user_id = ?", (user_id,)).fetchall()
+            ]
+            captions = 0
+            if job_ids:
+                placeholders = ",".join("?" * len(job_ids))
+                captions = conn.execute(
+                    f"DELETE FROM captions WHERE job_id IN ({placeholders})", job_ids
+                ).rowcount
+                conn.execute(
+                    f"DELETE FROM cost_ledger WHERE job_id IN ({placeholders})", job_ids
+                )
+            jobs = conn.execute("DELETE FROM jobs WHERE user_id = ?", (user_id,)).rowcount
+            conn.execute("DELETE FROM idempotency WHERE user_id = ?", (user_id,))
+            conn.commit()
+        return {"jobs": jobs, "captions": captions, "audio": job_ids}
+
     # -- captions ---------------------------------------------------------
 
     def replace_captions(self, job_id: str, captions: list[dict]) -> None:

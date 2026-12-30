@@ -7,6 +7,14 @@ enum class CaptionFlag {
     OVERLAP,
     TOO_FAST,
     TOO_LONG,
+
+    /**
+     * The user edited this caption's text by hand.
+     *
+     * Bulk operations must never overwrite it: a glossary pass is a convenience,
+     * and a deliberate correction is not. This flag is what separates the two.
+     */
+    MANUAL_EDIT,
 }
 
 data class Caption(
@@ -14,7 +22,12 @@ data class Caption(
     val text: String,
     val startMs: Long,
     val endMs: Long,
-    val confidence: Float,
+    /**
+     * Provider-reported confidence for the whole cue, or null when the provider
+     * returned none. Null is not low confidence: it means *unknown*, and the UI
+     * must hide the heatmap rather than paint it red.
+     */
+    val confidence: Float?,
     val translation: String? = null,
     val flags: Set<CaptionFlag> = emptySet(),
     val projectId: String = "",

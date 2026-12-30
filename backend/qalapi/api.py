@@ -118,6 +118,11 @@ class Api:
 
             if request.path == "/v1/me/balance" and request.method == "GET":
                 return self._balance(session.user_id)
+            # Data deletion. Google Play requires a way to delete an account's
+            # data from inside the app, and the policy document has to describe a
+            # mechanism that actually exists.
+            if request.path == "/v1/me/data" and request.method == "DELETE":
+                return self._delete_user_data(session.user_id)
             if request.path == "/v1/catalog" and request.method == "GET":
                 return Response(HTTPStatus.OK, {"products": self.catalog.as_dict()})
             if request.path == "/v1/jobs/quote" and request.method == "GET":
@@ -294,6 +299,35 @@ class Api:
         self._owned(job_id, user_id)
         removed = self.vault.delete(job_id)
         return Response(HTTPStatus.OK, {"deleted": removed})
+
+    def _delete_user_data(self, user_id: str) -> Response:
+        """Remove everything derived from this user's media, then report it.
+
+        Audio is deleted for every job the user owned, and the job, caption and
+        cost rows go with it. The counts are returned so the client can show what
+        was actually removed rather than a generic confirmation.
+
+        The credit ledger is intentionally kept: it is the record of purchases, it
+        holds no transcript text and no media, and deleting it would make a paid
+        credit balance unreconstructable. That exception is stated in the privacy
+        policy rather than discovered by a user later.
+        """
+        result = self.store.purge_user(user_id)
+        audio_deleted = 0
+        for job_id in result["audio"]:
+            if self.vault.delete(job_id):
+                audio_deleted += 1
+        return Response(
+            HTTPStatus.OK,
+            {
+                "deleted": {
+                    "jobs": result["jobs"],
+                    "captions": result["captions"],
+                    "audio_files": audio_deleted,
+                },
+                "retained": ["credit ledger (no transcripts, no media)"],
+            },
+        )
 
     # -- helpers ----------------------------------------------------------
 

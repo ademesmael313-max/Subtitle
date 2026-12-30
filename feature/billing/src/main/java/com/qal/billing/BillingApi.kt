@@ -39,6 +39,14 @@ class BillingApi(
 
     data class Quote(val sttCredits: Int, val translationCredits: Int, val total: Int)
 
+    /** What the server reported it deleted, and what it deliberately kept. */
+    data class DeletionResult(
+        val jobs: Int,
+        val captions: Int,
+        val audioFiles: Int,
+        val retained: List<String>,
+    )
+
     data class Payment(
         val reference: String,
         val productId: String?,
@@ -124,6 +132,29 @@ class BillingApi(
                 credits = item.optInt("credits"),
             )
         }
+    }
+
+    /**
+     * Delete this user's data from the server.
+     *
+     * The privacy policy promises an in-app way to do this, and Play requires it,
+     * so this is not optional. The counts come back so the UI can say what was
+     * actually removed instead of a generic "done".
+     *
+     * Returns null when the request failed — the caller must then say it failed
+     * rather than implying the data is gone.
+     */
+    suspend fun deleteData(): DeletionResult? = withContext(Dispatchers.IO) {
+        val (json, _) = request("DELETE", "/v1/me/data", null)
+        val deleted = json?.optJSONObject("deleted") ?: return@withContext null
+        DeletionResult(
+            jobs = deleted.optInt("jobs"),
+            captions = deleted.optInt("captions"),
+            audioFiles = deleted.optInt("audio_files"),
+            retained = json.optJSONArray("retained")?.let { array ->
+                (0 until array.length()).map { array.optString(it) }
+            }.orEmpty(),
+        )
     }
 
     private fun get(path: String): JSONObject? = request("GET", path, null).first

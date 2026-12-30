@@ -165,6 +165,7 @@ private fun FlagChip(flag: CaptionFlag) {
     val label = when (flag) {
         CaptionFlag.LOW_CONFIDENCE -> "Low confidence"
         CaptionFlag.STALE_TRANSLATION -> "Translation stale"
+        CaptionFlag.MANUAL_EDIT -> "Edited by hand"
         CaptionFlag.OVERLAP -> "Overlaps"
         CaptionFlag.TOO_FAST -> "Too fast"
         CaptionFlag.TOO_LONG -> "Too long"

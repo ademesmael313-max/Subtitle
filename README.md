@@ -17,7 +17,7 @@ This repository is being built in phases, each approved before the next starts.
 | 4 | Caption renderer + export | **Merged, not compiled** |
 | 5 | Transcription and translation backend | **Backend runs and is tested (77 tests); Android not compiled** |
 | 6 | Credits, subscription and payments | **Backend runs and is tested (126 tests); Android not compiled** |
-| 7 | Unique features, polish, performance | Not started |
+| 7 | Unique features, polish, performance | **Core flows fixed; glossary/confidence/transliteration logic written and tested; 4 features not built; nothing measured on a device** |
 
 ## Phase 1 — what exists
 
@@ -102,5 +102,5 @@ flow, server-side credit ledger, and the open questions that need a decision.
 
 ```
 benchmark/     phase-1 harness (Python, stdlib only) + tests + policy + clips/
-docs/          architecture, data plan, provider landscape, phase report
+docs/          architecture, phase reports, privacy policy, store listing, release checklist
 ```

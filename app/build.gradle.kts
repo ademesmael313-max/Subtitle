@@ -21,7 +21,13 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Phase 7: shrinking on. This app uses Hilt, @HiltWorker, Room,
+            // Media3 Transformer and kotlinx.serialization, so the keep rules in
+            // proguard-rules.pro are what make this safe — they were written for
+            // the libraries actually present, and the release build must be
+            // exercised on a device before this is trusted.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

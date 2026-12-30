@@ -19,7 +19,7 @@ object DataModule {
     fun database(@ApplicationContext context: Context): QalDatabase =
         Room.databaseBuilder(context, QalDatabase::class.java, DATABASE_NAME)
             // A missing migration must never wipe a creator's edits silently.
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .fallbackToDestructiveMigration(false)
             .build()
 

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
+import com.qal.model.TokenProvider
 
 /**
  * The transcription screen's state.
@@ -38,6 +39,7 @@ class TranscriptionViewModel @Inject constructor(
     private val probe: MediaProbe,
     private val api: TranscriptionApi,
     private val tokenProvider: TokenProvider,
+    private val billing: com.qal.billing.BillingApi,
 ) : ViewModel() {
 
     data class UiState(
@@ -51,7 +53,22 @@ class TranscriptionViewModel @Inject constructor(
         val stage: Stage = Stage.Idle,
         val percent: Int = 0,
         val errorMessage: String? = null,
+        /**
+         * Credits this job will cost, or null while it is unknown.
+         *
+         * Null is shown as "cost unknown", never as free: the quote comes from the
+         * backend, and a client-side guess about a server-side price would be a
+         * number the user is asked to approve without it being true.
+         */
+        val estimatedCredits: Int? = null,
+        /** Credits the user can actually spend right now. */
+        val availableCredits: Int? = null,
+        /** Set when the job cannot start for lack of credits. */
+        val creditBlock: CreditBlock? = null,
     )
+
+    /** Shown instead of starting a job the user cannot afford. */
+    data class CreditBlock(val needed: Int, val available: Int)
 
     enum class Stage { Idle, Preparing, Uploading, Transcribing, Translating, Ready, Failed }
 
@@ -98,12 +115,48 @@ class TranscriptionViewModel @Inject constructor(
         _state.update { it.copy(autoDetect = !it.autoDetect) }
     }
 
-    /** Creates the backend job, records it locally, and hands it to WorkManager. */
+    /**
+     * Close the low-credit sheet.
+     *
+     * Dismissing does not start the job: the user has to press Transcribe again
+     * after topping up, so the charge always follows a deliberate tap.
+     */
+    fun dismissCreditBlock() {
+        _state.update { it.copy(creditBlock = null) }
+    }
+
+    /**
+     * Ask the backend what this job costs, then decide whether it can run.
+     *
+     * The quote is the backend's, not a local calculation: the ledger's rates live
+     * in one place and the user must be shown that price before it is charged.
+     * A failed quote does not block the job — it proceeds and the backend enforces
+     * the balance — but it also does not pretend the cost is known.
+     */
     fun start() {
         val current = _state.value
         if (current.projectId.isBlank() || current.sourceUri.isBlank()) return
         viewModelScope.launch {
-            _state.update { it.copy(stage = Stage.Preparing, errorMessage = null) }
+            _state.update { it.copy(stage = Stage.Preparing, errorMessage = null, creditBlock = null) }
+
+            val quote = runCatching {
+                billing.quote(
+                    language = if (current.autoDetect) "auto" else current.spokenLanguage,
+                    durationMs = current.durationMs,
+                    targetLanguage = current.captionLanguage,
+                )
+            }.getOrNull()
+            val balance = runCatching { billing.balance() }.getOrNull()
+            _state.update {
+                it.copy(estimatedCredits = quote?.total, availableCredits = balance?.available)
+            }
+
+            if (quote != null && balance != null && balance.available < quote.total) {
+                _state.update {
+                    it.copy(stage = Stage.Idle, creditBlock = CreditBlock(quote.total, balance.available))
+                }
+                return@launch
+            }
 
             val token = tokenProvider.token()
             val backendJobId = if (token != null) {
