@@ -32,12 +32,37 @@ class BillingViewModel @Inject constructor(
         val lastReceipt: BillingApi.Payment? = null,
     )
 
+    /** Set when the user has just deleted their server-side data. */
+    private val _dataDeletion = MutableStateFlow<DataDeletionState>(DataDeletionState.Idle)
+    val dataDeletion: StateFlow<DataDeletionState> = _dataDeletion.asStateFlow()
+
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     /** True when this build has a usable payment path. */
     val playBillingAvailable: Boolean get() = play.available
     val playBillingReason: String get() = play.unavailableReason
+
+    /**
+     * Delete the user's server-side data.
+     *
+     * The result is surfaced as text, because a deletion the user cannot verify is
+     * not a deletion they can trust. A failure is shown as a failure.
+     */
+    fun deleteData() {
+        viewModelScope.launch {
+            _dataDeletion.value = DataDeletionState.Running
+            val result = runCatching { api.deleteData() }.getOrNull()
+            _dataDeletion.value = if (result == null) {
+                DataDeletionState.Failed
+            } else {
+                DataDeletionState.Done(
+                    "Removed ${result.jobs} jobs, ${result.captions} captions and " +
+                        "${result.audioFiles} audio files from the server.",
+                )
+            }
+        }
+    }
 
     fun refresh() {
         viewModelScope.launch {
